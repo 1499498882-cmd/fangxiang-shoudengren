@@ -1,0 +1,29 @@
+坊巷守灯人 · 南后街鱼丸灯市
+Godot 4 美术资源包
+
+将整个 fangxiang_art 文件夹放到 project.godot 旁边，在编辑器内等待资源导入。配套的 .tres 文件使用 res://fangxiang_art/ 开头的路径。若改名或移动目录，请在 Godot 编辑器内操作。图片文件也可单独使用。
+
+地面
+terrain/ground.tres 可赋给 TileMapLayer 的 Tile Set。48 × 48 像素，图集 ground_atlas.png 为 3 列 3 行。自上而下为石板、泥土、草地，每行三种花纹，同一种地面的三块可混铺。地面间的交界为硬切边。stone_1 至 stone_3、dirt_1 至 dirt_3、grass_1 至 grass_3 是对应的九张单图。
+
+走路动画
+enemies 里的 imp.tres（普通小怪）、weasel.tres（快速小怪）、boar.tres（胖小怪）可直接赋给 AnimatedSprite2D 的 Sprite Frames。选择 walk 并播放或设为自动播放。三张 *_walk.png 均为 256 × 64，横向四帧，每帧 64 × 64，脚底位于同一基线。原画面向右，向左移动时设置 flip_h。建议普通每秒 7 帧、快速 11 帧、胖怪 5 帧。可按实际世界格子大小缩放节点。
+
+摊位
+stalls/lantern.png 为花灯摊，jasmine.png 为茉莉茶摊，lacquer.png 为漆器铺，均为 96 × 96。fishball.png 是 128 × 128 的鱼丸终点摊，包含锅、桌子、鱼丸和静态蒸汽。将 PNG 赋给 Sprite2D 的 Texture。摆摊时把桌脚对齐格子下缘；塔可占一格，视觉宽度由项目自行设定。
+
+灯市建筑与装饰
+architecture 有四座 128 × 128 建筑，分别是 courtyard 古厝院门、timber_shop 木楼商铺、saddle_wall 马鞍墙民居、alley_gate 巷口门楼。
+festival 有两款单灯 lantern / carp_lantern，两款灯串 light_string / red_string，两款招牌 soup_sign / tea_sign，两款旗帜 red_flag / green_flag。每张 80 × 80。
+garden 有大榕树 banyan（128 × 128）、石头 stone、茉莉花坛 jasmine_bed、水缸 water_jar（后三张 80 × 80）。
+以上建筑和装饰都是独立透明 PNG。将对应格子的寻路和可建造属性交给现有游戏逻辑设置。
+
+命中特效与界面
+effects 中的 burst 爆闪、smoke 烟雾、light 光点均为 32 × 32 的透明粒子贴图。可交给 GPUParticles2D 或 CPUParticles2D，控制大小、运动和淡出。
+ui 含 panel 面板和 button / button_hover / button_pressed 三态按钮。原图 48 × 48，四边九宫格切片均为 14 像素。Panel 的 panel 样式和 Button 的 normal、hover、pressed 样式可直接使用对应的 StyleBoxTexture (.tres)。按清单沿用项目已有的霞鹜文楷；字体文件及其原许可由原项目维护。
+像素素材可在 CanvasItem 的 Texture Filter 选择 Nearest，在目标缩放倍率下预览清晰度。
+
+素材来源
+stalls、enemies、architecture、festival、garden 下的 PNG，均为本次通过 OpenAI 图像生成生成的原创图像，经分切、定尺寸及对齐得到。
+terrain、effects、ui 下的 PNG 为本次程序化绘制。所有 .tres 为本次配套制作。
+本包未使用网上下载的美术资源。文化题材与游戏效果按你提供的清单创作。

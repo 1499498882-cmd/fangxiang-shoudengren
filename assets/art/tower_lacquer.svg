@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <ellipse cx="64" cy="112" rx="32" ry="9" fill="#000000" opacity="0.32"/>
+  <!-- 柜台 -->
+  <rect x="30" y="66" width="68" height="42" rx="4" fill="#8E3A2E" stroke="#3E1410" stroke-width="3"/>
+  <rect x="34" y="70" width="60" height="10" rx="3" fill="#B04A38" opacity="0.9"/>
+  <rect x="34" y="86" width="60" height="16" rx="2" fill="#5E1F18" opacity="0.55"/>
+  <!-- 漆器大圆盘（主角） -->
+  <circle cx="64" cy="46" r="26" fill="#1A1114" stroke="#0A0507" stroke-width="3"/>
+  <circle cx="64" cy="46" r="21" fill="none" stroke="#C8442E" stroke-width="4"/>
+  <circle cx="64" cy="46" r="14" fill="#A83226"/>
+  <circle cx="64" cy="46" r="8" fill="#E8B44A"/>
+  <circle cx="64" cy="46" r="3.4" fill="#1A1114"/>
+  <!-- 金色云纹 -->
+  <path d="M46 34 Q52 28 58 34 Q64 40 70 34 Q76 28 82 34" fill="none" stroke="#E8B44A" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+  <path d="M46 58 Q52 64 58 58 Q64 52 70 58 Q76 64 82 58" fill="none" stroke="#E8B44A" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+  <!-- 漆盒 -->
+  <rect x="38" y="74" width="18" height="12" rx="3" fill="#241318" stroke="#0A0507" stroke-width="2.2"/>
+  <rect x="72" y="74" width="18" height="12" rx="3" fill="#241318" stroke="#0A0507" stroke-width="2.2"/>
+  <path d="M40 80 L54 80" stroke="#C8442E" stroke-width="2"/>
+  <path d="M74 80 L88 80" stroke="#C8442E" stroke-width="2"/>
+  <!-- 光泽 -->
+  <path d="M48 30 Q55 24 62 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.28"/>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <ellipse cx="48" cy="84" rx="17" ry="5" fill="#000000" opacity="0.26"/>
+  <!-- 身体：瘦长 -->
+  <path d="M48 34 C60 34 66 47 66 60 C66 72 58 80 48 80 C38 80 30 72 30 60 C30 47 36 34 48 34 Z"
+        fill="#9FD9C9" stroke="#1E4A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- 斗笠（更尖） -->
+  <path d="M28 38 Q48 12 68 38 Z" fill="#B0763F" stroke="#4E3218" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M28 38 L68 38" stroke="#4E3218" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- 眯眼（跑得飞快） -->
+  <path d="M33 52 Q38 47 43 52" fill="none" stroke="#14332D" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M53 52 Q58 47 63 52" fill="none" stroke="#14332D" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- 张嘴大笑 -->
+  <path d="M42 62 Q48 70 54 62 Z" fill="#2E5E52" stroke="#14332D" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- 速度线 -->
+  <path d="M12 62 L22 62 M10 70 L20 70 M13 78 L23 78" stroke="#9FD9C9" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>
+  <!-- 汗 -->
+  <path d="M70 44 Q73 49 70 52 Q67 49 70 44 Z" fill="#BFEFFF" stroke="#3D8FA6" stroke-width="1.8"/>
+</svg>

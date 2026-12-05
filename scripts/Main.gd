@@ -1,0 +1,641 @@
+extends Node2D
+## 主控：组装模拟层与视图、处理键鼠输入、刷新界面
+
+var map: MapData
+var sim: Sim
+var map_view: MapView
+var entity_view: EntityView
+var ui: UIRoot
+
+var speed: int = 1
+var paused: bool = false
+var real_time: float = 0.0
+var fps_smooth: float = 60.0
+var hover_cell: Vector2i = Vector2i(-99, -99)
+var hover_active: bool = false
+var selected_cell: Vector2i = Vector2i(-99, -99)
+var selected_tower = null
+var result_shown: bool = false
+var font: Font
+var sfx: Sfx
+
+const SFX_DB := {"shot": -15.0, "hit": -17.0, "boom": -11.0, "pop": -15.0, "leak": -7.0}
+const SFX_GAP := {"shot": 0.10, "hit": 0.08, "boom": 0.12, "pop": 0.09, "leak": 0.18}
+
+func _ready() -> void:
+	DisplayServer.window_set_title("坊巷守灯人 · 依伯鱼丸摊")
+	font = load("res://assets/fonts/LXGWWenKai-Regular.ttf")
+
+	map_view = MapView.new()
+	add_child(map_view)
+	entity_view = EntityView.new()
+	add_child(entity_view)
+	sfx = Sfx.new()
+	add_child(sfx)
+	ui = UIRoot.new()
+	add_child(ui)
+	ui.setup(self)
+	ui.build_requested.connect(_on_build_requested)
+	ui.upgrade_requested.connect(_on_upgrade)
+	ui.sell_requested.connect(_on_sell)
+	ui.next_wave_requested.connect(_on_next_wave)
+	ui.restart_requested.connect(_new_game)
+	ui.speed_toggle_requested.connect(_toggle_speed)
+	ui.pause_requested.connect(_on_pause_requested)
+	ui.resume_requested.connect(_on_resume_requested)
+	ui.music_volume_changed.connect(_on_music_volume)
+	ui.sfx_volume_changed.connect(_on_sfx_volume)
+	ui.speed_selected.connect(_on_speed_selected)
+	ui.quit_requested.connect(_on_quit_requested)
+	ui.enter_battle_requested.connect(_on_enter_battle)
+	ui.home_requested.connect(_on_home)
+	ui.replay_requested.connect(_on_replay)
+	ui.retry_requested.connect(_on_replay)
+
+	_new_game()
+	sfx.set_music_volume(ui._music_value)
+	sfx.set_sfx_volume(ui._sfx_value)
+
+	if "--shot" in OS.get_cmdline_user_args():
+		_shot_mode()
+	if "--stress" in OS.get_cmdline_user_args():
+		_stress_mode()
+	if "--demo-a" in OS.get_cmdline_user_args():
+		_setup_demo(0)
+	elif "--demo-b" in OS.get_cmdline_user_args():
+		_setup_demo(1)
+
+## 演示：同一波（第 6 波）两套布防，展示 AI 因布防改变进攻方案
+func _setup_demo(which: int) -> void:
+	var spots: Array
+	if which == 0:
+		spots = [
+			Vector2i(13, 2), Vector2i(15, 2), Vector2i(13, 5), Vector2i(15, 5),
+			Vector2i(13, 8), Vector2i(15, 8), Vector2i(13, 11), Vector2i(15, 11),
+		]
+	else:
+		spots = [
+			Vector2i(4, 4), Vector2i(5, 4), Vector2i(24, 4), Vector2i(25, 4),
+			Vector2i(7, 2), Vector2i(22, 2), Vector2i(12, 14), Vector2i(16, 14),
+		]
+	sim.gold = 99999
+	var kinds := ["lantern", "tea", "lacquer"]
+	var i := 0
+	for s in spots:
+		var r: Dictionary = sim.build_tower(s, kinds[i % 3])
+		if r["ok"]:
+			sim.upgrade_tower(r["tower"])
+		i += 1
+	sim.gold = 400
+	sim.wave_index = 5
+	sim.start_wave()
+	ui.show_toast("演示 %s · 同一波第 6 波 · AI 选择：%s" % ["A" if which == 0 else "B", sim.last_plan_text])
+
+# 压测：满屏塔 + 大量馋妖，统计真实渲染 FPS
+func _stress_mode() -> void:
+	var spots := [
+		Vector2i(13, 2), Vector2i(15, 2), Vector2i(13, 5), Vector2i(15, 5),
+		Vector2i(13, 8), Vector2i(15, 8), Vector2i(13, 12), Vector2i(15, 12),
+		Vector2i(4, 3), Vector2i(5, 3), Vector2i(24, 3), Vector2i(25, 3),
+		Vector2i(4, 9), Vector2i(5, 9), Vector2i(24, 9), Vector2i(25, 9),
+		Vector2i(7, 2), Vector2i(10, 2), Vector2i(19, 2), Vector2i(22, 2),
+		Vector2i(7, 8), Vector2i(10, 8), Vector2i(19, 8), Vector2i(22, 8),
+	]
+	sim.gold = 999999
+	var kinds := ["lantern", "tea", "lacquer"]
+	var bi := 0
+	for s in spots:
+		var r: Dictionary = sim.build_tower(s, kinds[bi % 3])
+		bi += 1
+		if r["ok"]:
+			var t = r["tower"]
+			sim.upgrade_tower(t)
+			sim.upgrade_tower(t)
+	sim.lives = 9999999
+	sim.state = Sim.State.PLAYING
+	sim.wave_running = true
+	var paths: Array = []
+	for g in ["main", "left", "right"]:
+		paths.append(sim.map.find_path(Balance.GATES[g], Balance.GOAL_CELL))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2024
+	var target := 600
+	# 分批注入，避免单帧一次性生成造成尖峰（更贴近真实波次的渐进出怪）
+	while sim.enemies.size() < target:
+		_spawn_stress_batch(sim, paths, rng, 30)
+		await get_tree().process_frame
+
+	var t0 := Time.get_ticks_msec()
+	var frames := 0
+	var min_fps := 9999.0
+	var fps_sum := 0.0
+	var samples := 0
+	var last_sample := t0
+	while Time.get_ticks_msec() - t0 < 25000:
+		await get_tree().process_frame
+		frames += 1
+		var now := Time.get_ticks_msec()
+		if now - last_sample >= 500:
+			last_sample = now
+			var f := Engine.get_frames_per_second()
+			min_fps = minf(min_fps, f)
+			fps_sum += f
+			samples += 1
+		# 补充被清掉的敌人，维持压力（同样限速，避免单帧尖峰）
+		if sim.enemies.size() < target:
+			_spawn_stress_batch(sim, paths, rng, 20)
+	var elapsed := float(Time.get_ticks_msec() - t0) / 1000.0
+	var avg_fps := float(frames) / elapsed
+	var dir := ProjectSettings.globalize_path("res://tests")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var txt := "压测条件：1920×1080 全屏画布，%d 座满级塔，维持 %d 个同屏馋妖，持续 %.0f 秒\n" % [spots.size(), target, elapsed]
+	txt += "平均 FPS：%.1f\n最低采样 FPS：%.1f\n" % [avg_fps, min_fps]
+	txt += "峰值：同屏 %d 个敌人 + %d 发子弹\n" % [sim.peak_enemies, sim.peak_bullets]
+	txt += "帧数：%d，用时 %.2f 秒\n" % [frames, elapsed]
+	var f2 := FileAccess.open("res://tests/stress_log.txt", FileAccess.WRITE)
+	if f2:
+		f2.store_string(txt)
+		f2.close()
+	print("[STRESS]\n" + txt)
+	ui.show_toast("压测完成，见 tests/stress_log.txt")
+	await get_tree().create_timer(1.0).timeout
+	get_tree().quit()
+
+func _spawn_stress_batch(sim_ref: Sim, paths: Array, rng: RandomNumberGenerator, count: int) -> void:
+	for i in count:
+		if sim_ref.enemies.size() >= 600:
+			return
+		var gi: int = sim_ref.enemies.size() % 3
+		sim_ref._spawn_enemy(["mist", "fast_mist", "thick_mist"][gi], ["main", "left", "right"][gi])
+		var e = sim_ref.enemies[sim_ref.enemies.size() - 1]
+		var path: Array = paths[gi]
+		var idx: int = rng.randi_range(0, maxi(1, path.size() - 4))
+		e.pos = sim_ref.map.cell_to_world(path[idx])
+		e.cell = path[idx]
+		e.path = sim_ref.map.find_path(path[idx], Balance.GOAL_CELL)
+		e.path_idx = 0
+
+# 调试用：自动布防、开波、截图，便于检查画面
+func _shot_mode() -> void:
+	await get_tree().create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	var dir0 := ProjectSettings.globalize_path("res://shots")
+	DirAccess.make_dir_recursive_absolute(dir0)
+	# 主菜单
+	var img0 := get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_mainmenu.png")
+	print("[SHOT] saved ", dir0 + "/shot_mainmenu.png")
+	# 图鉴页（游戏玩法）
+	ui.open_guide()
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_guide.png")
+	print("[SHOT] saved ", dir0 + "/shot_guide.png")
+	ui.close_guide()
+	ui.open_controls()
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_controls.png")
+	print("[SHOT] saved ", dir0 + "/shot_controls.png")
+	ui.close_controls()
+	# 开场画面
+	ui.show_opening()
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_opening.png")
+	print("[SHOT] saved ", dir0 + "/shot_opening.png")
+	ui.hide_opening()
+	# 胜利画面
+	ui.show_victory({"time": 186.0, "lives": 12, "kills": 210, "built": 9})
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_victory.png")
+	print("[SHOT] saved ", dir0 + "/shot_victory.png")
+	ui.hide_victory()
+	# 失败画面
+	ui.show_defeat({"time": 95.0, "lives": 0, "kills": 63, "built": 4})
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_defeat.png")
+	print("[SHOT] saved ", dir0 + "/shot_defeat.png")
+	ui.hide_defeat()
+	ui.hide_menu()
+	await get_tree().create_timer(0.2).timeout
+
+	var specs := [
+		[Vector2i(13, 3), "lantern"], [Vector2i(15, 4), "tea"],
+		[Vector2i(13, 8), "lantern"], [Vector2i(15, 9), "lacquer"],
+		[Vector2i(7, 2), "tea"], [Vector2i(22, 2), "lantern"],
+	]
+	sim.gold = 2000
+	for spec in specs:
+		sim.build_tower(spec[0], spec[1])
+	sim.gold = 420
+	sim.start_wave()
+	await get_tree().create_timer(7.0).timeout
+	await RenderingServer.frame_post_draw
+	var dir := ProjectSettings.globalize_path("res://shots")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir + "/shot_wave.png")
+	print("[SHOT] saved ", dir + "/shot_wave.png", " size=", img.get_size())
+
+	# 建造菜单
+	selected_cell = Vector2i(13, 7)
+	ui.show_build_menu(Vector2i(13, 7), map.cell_to_world(Vector2i(13, 7)), sim.gold)
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img = get_viewport().get_texture().get_image()
+	img.save_png(dir + "/shot_menu.png")
+	print("[SHOT] saved ", dir + "/shot_menu.png")
+	ui.hide_build_menu()
+
+	# 塔面板
+	var towers := sim.towers
+	if towers.size() > 0:
+		selected_tower = towers[0]
+		map_view.selected_tower = selected_tower
+		map_view.queue_redraw()
+		ui.show_tower_panel(selected_tower, selected_tower.pos)
+		await get_tree().create_timer(0.3).timeout
+		await RenderingServer.frame_post_draw
+		img = get_viewport().get_texture().get_image()
+		img.save_png(dir + "/shot_tower.png")
+		print("[SHOT] saved ", dir + "/shot_tower.png")
+
+	# 结算面板
+	ui.hide_tower_panel()
+
+	# 暂停 / 设置面板
+	_on_pause_requested()
+	await get_tree().create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	img = get_viewport().get_texture().get_image()
+	img.save_png(dir + "/shot_pause.png")
+	print("[SHOT] saved ", dir + "/shot_pause.png")
+
+	# 退出确认面板
+	ui.open_quit_confirm()
+	await get_tree().create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	img = get_viewport().get_texture().get_image()
+	img.save_png(dir + "/shot_pause_confirm.png")
+	print("[SHOT] saved ", dir + "/shot_pause_confirm.png")
+	ui.close_quit_confirm()
+	_on_resume_requested()
+
+	sim.state = Sim.State.DEFEAT
+	sim.lives = 0
+	ui.show_result(false, {"time": 96.5, "lives": 0, "kills": 37, "built": 6})
+	await get_tree().create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	img = get_viewport().get_texture().get_image()
+	img.save_png(dir + "/shot_result.png")
+	print("[SHOT] saved ", dir + "/shot_result.png")
+	get_tree().quit()
+
+func _new_game() -> void:
+	map = MapData.new()
+	sim = Sim.new(map)
+	speed = 1
+	paused = false
+	real_time = 0.0
+	result_shown = false
+	selected_tower = null
+	selected_cell = Vector2i(-99, -99)
+	map_view.set_process(true)
+	entity_view.set_process(true)
+	ui.hide_pause()
+	ui.hide_victory()
+	ui.hide_defeat()
+	ui.set_pause_available(true)
+	ui.hide_result()
+	ui.hide_build_menu()
+	ui.hide_tower_panel()
+	ui.set_speed_text(speed)
+	ui.set_selection_text("")
+	map_view.setup(map, sim)
+	entity_view.setup(sim, font)
+	ui.show_toast("守住依伯的鱼丸摊 · 点击空地摆摊")
+
+# =========================================================
+# 主循环
+# =========================================================
+func _process(delta: float) -> void:
+	fps_smooth = lerpf(fps_smooth, Engine.get_frames_per_second(), 0.12)
+	# 暂停：不推进模拟、不累加真实时间，地图/实体视图也停帧（动画全部冻结）
+	if paused:
+		ui.refresh(sim, fps_smooth)
+		return
+	if sim.state == Sim.State.PLAYING or sim.state == Sim.State.PREP:
+		var step_dt: float = clampf(delta, 0.0005, 0.05)
+		for i in speed:
+			sim.step(step_dt)
+		if sim.state == Sim.State.PLAYING:
+			real_time += delta
+		_update_hover()
+	elif (sim.state == Sim.State.VICTORY or sim.state == Sim.State.DEFEAT) and not result_shown:
+		result_shown = true
+		_update_hover()
+		var stats := {
+			"time": real_time,
+			"lives": sim.lives,
+			"kills": sim.kills,
+			"built": sim.built_count,
+		}
+		if sim.state == Sim.State.VICTORY:
+			ui.show_victory(stats)
+		else:
+			ui.show_defeat(stats)
+
+	ui.refresh(sim, fps_smooth)
+	_refresh_selection_text()
+	_consume_sfx()
+
+func _consume_sfx() -> void:
+	if sim.sfx.is_empty():
+		return
+	var n: int = mini(sim.sfx.size(), 4)
+	for i in n:
+		var name: String = sim.sfx[i]
+		sfx.play(name, float(SFX_DB.get(name, -12.0)), float(SFX_GAP.get(name, 0.06)))
+	sim.sfx.clear()
+
+func _refresh_selection_text() -> void:
+	if selected_tower != null and selected_tower in sim.towers:
+		var def: Dictionary = Balance.TOWERS[selected_tower.kind]
+		ui.set_selection_text("%s Lv.%d · 伤害 %.0f · 射程 %.0f" % [
+			def["name"], selected_tower.level,
+			Balance.tower_stat(selected_tower.kind, selected_tower.level, "damage"),
+			Balance.tower_stat(selected_tower.kind, selected_tower.level, "range")])
+	elif ui.build_menu.visible and map.in_bounds(selected_cell):
+		ui.set_selection_text("空地 (%d, %d) · 选择要建的塔" % [selected_cell.x, selected_cell.y])
+	else:
+		ui.set_selection_text("")
+
+# =========================================================
+# 输入
+# =========================================================
+func _unhandled_input(event: InputEvent) -> void:
+	if paused:
+		# 暂停时只允许 ESC（开关暂停 / 关闭确认框）
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			_handle_key(event)
+		return
+	if event is InputEventMouseMotion:
+		_update_hover()
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if ui.is_point_on_ui(get_viewport().get_mouse_position()):
+				return
+			_handle_left_click(get_global_mouse_position())
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_close_all()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		_handle_key(event)
+
+func _handle_key(event: InputEventKey) -> void:
+	# 主菜单显示时不吃游戏快捷键
+	if ui.menu_root != null and ui.menu_root.visible:
+		return
+	# 暂停时只响 ESC，其余快捷键全部屏蔽
+	if paused and event.keycode != KEY_ESCAPE:
+		return
+	match event.keycode:
+		KEY_ESCAPE:
+			if ui.confirm_layer != null and ui.confirm_layer.visible:
+				ui.close_quit_confirm()
+			elif paused:
+				_on_resume_requested()
+			else:
+				_on_pause_requested()
+		KEY_1:
+			_quick_build(0)
+		KEY_2:
+			_quick_build(1)
+		KEY_3:
+			_quick_build(2)
+		KEY_U:
+			_on_upgrade()
+		KEY_X:
+			_on_sell()
+		KEY_SPACE:
+			_on_next_wave()
+		KEY_TAB:
+			_toggle_speed()
+		KEY_R:
+			if sim.state == Sim.State.VICTORY or sim.state == Sim.State.DEFEAT:
+				_new_game()
+
+func _toggle_speed() -> void:
+	speed = speed % 3 + 1
+	ui.set_speed_text(speed)
+
+# =========================================================
+# 暂停 / 设置
+# =========================================================
+func _on_pause_requested() -> void:
+	if paused or result_shown:
+		return
+	if sim.state == Sim.State.VICTORY or sim.state == Sim.State.DEFEAT:
+		return
+	paused = true
+	_close_all()
+	ui.show_pause(speed)
+	# 停掉视图重绘，地图光晕、传送门、角色动画全部定格
+	map_view.set_process(false)
+	entity_view.set_process(false)
+
+func _on_resume_requested() -> void:
+	paused = false
+	ui.hide_pause()
+	map_view.set_process(true)
+	entity_view.set_process(true)
+
+func _on_music_volume(v: float) -> void:
+	sfx.set_music_volume(v)
+
+func _on_sfx_volume(v: float) -> void:
+	sfx.set_sfx_volume(v)
+
+func _on_speed_selected(x: int) -> void:
+	speed = clampi(x, 1, 3)
+	ui.set_speed_text(speed)
+
+func _on_quit_requested() -> void:
+	get_tree().quit()
+
+func _on_enter_battle() -> void:
+	# 开场结束，进入备战（游戏本来就停在第一波前的准备阶段）
+	ui.hide_opening()
+
+func _on_home() -> void:
+	ui.hide_victory()
+	ui.hide_defeat()
+	ui.hide_result()
+	_new_game()
+	ui.show_menu()
+
+func _on_replay() -> void:
+	ui.hide_victory()
+	ui.hide_defeat()
+	ui.hide_result()
+	_new_game()
+
+func _update_hover() -> void:
+	var vp_mouse := get_viewport().get_mouse_position()
+	if ui.is_point_on_ui(vp_mouse):
+		ui.set_gate_hint("")
+		if map_view.hover_active:
+			map_view.hover_active = false
+			map_view.queue_redraw()
+		return
+	var mw := get_global_mouse_position()
+	var gkey := map_view.gate_at(mw)
+	if gkey != "":
+		ui.set_gate_hint(sim.gate_preview_text(gkey))
+	else:
+		ui.set_gate_hint("")
+	var cell := map.world_to_cell(mw)
+	hover_active = map.in_bounds(cell)
+	hover_cell = cell if hover_active else Vector2i(-99, -99)
+	var ok: bool = hover_active and map.is_buildable(cell) and sim.tower_at(cell) == null
+	if map_view.hover_active != hover_active or map_view.hover_cell != hover_cell or map_view.hover_ok != ok:
+		map_view.hover_active = hover_active
+		map_view.hover_cell = hover_cell
+		map_view.hover_ok = ok
+		map_view.queue_redraw()
+
+func _handle_left_click(wp: Vector2) -> void:
+	# 点传送门 = 立即开下一波
+	var gkey := map_view.gate_at(wp)
+	if gkey != "" and sim.state == Sim.State.PREP:
+		ui.set_gate_hint("")
+		_on_next_wave()
+		return
+	var cell := map.world_to_cell(wp)
+	if not map.in_bounds(cell):
+		_close_all()
+		return
+	var t = sim.tower_at(cell)
+	if t != null:
+		sfx.play("select", -12.0)
+		ui.hide_build_menu()
+		selected_tower = t
+		selected_cell = cell
+		map_view.selected_tower = t
+		map_view.queue_redraw()
+		ui.show_tower_panel(t, map.cell_to_world(cell))
+		return
+	if map.is_buildable(cell):
+		ui.hide_tower_panel()
+		selected_tower = null
+		selected_cell = cell
+		map_view.selected_tower = null
+		map_view.queue_redraw()
+		ui.show_build_menu(cell, map.cell_to_world(cell), sim.gold)
+		return
+	_close_all()
+
+func _close_all() -> void:
+	ui.hide_build_menu()
+	ui.hide_tower_panel()
+	selected_tower = null
+	selected_cell = Vector2i(-99, -99)
+	map_view.selected_tower = null
+	map_view.preview_range = 0.0
+	map_view.queue_redraw()
+
+# =========================================================
+# 建造 / 升级 / 卖出
+# =========================================================
+func _quick_build(index: int) -> void:
+	if index < 0 or index >= Balance.TOWER_ORDER.size():
+		return
+	var kind: String = Balance.TOWER_ORDER[index]
+	var cell: Vector2i = selected_cell if map.in_bounds(selected_cell) else hover_cell
+	if not map.in_bounds(cell):
+		ui.show_toast("先把鼠标移到可建造的石板地上")
+		return
+	_try_build(cell, kind)
+
+func _on_build_requested(kind: String) -> void:
+	if not map.in_bounds(selected_cell):
+		return
+	_try_build(selected_cell, kind)
+
+func _try_build(cell: Vector2i, kind: String) -> void:
+	var res: Dictionary = sim.build_tower(cell, kind)
+	if not res["ok"]:
+		sfx.play("error", -8.0)
+		ui.show_toast("无法建造：" + str(res["reason"]))
+		return
+	sfx.play("click", -8.0)
+	var t = res.get("tower", null)
+	ui.hide_build_menu()
+	map_view.queue_redraw()
+	if t != null:
+		selected_tower = t
+		selected_cell = cell
+		map_view.selected_tower = t
+		map_view.queue_redraw()
+		ui.show_tower_panel(t, map.cell_to_world(cell))
+	ui.set_selection_text("")
+
+func _on_upgrade() -> void:
+	if selected_tower == null:
+		ui.show_toast("先点选一座塔")
+		return
+	var res := sim.upgrade_tower(selected_tower)
+	if not res["ok"]:
+		sfx.play("error", -8.0)
+		ui.show_toast("无法升级：" + str(res["reason"]))
+		return
+	sfx.play("confirm", -9.0)
+	map_view.queue_redraw()
+	ui.show_tower_panel(selected_tower, map.cell_to_world(selected_tower.cell))
+
+func _on_sell() -> void:
+	if selected_tower == null:
+		ui.show_toast("先点选一座塔")
+		return
+	sim.sell_tower(selected_tower)
+	sfx.play("sell", -8.0)
+	selected_tower = null
+	selected_cell = Vector2i(-99, -99)
+	map_view.selected_tower = null
+	map_view.queue_redraw()
+	ui.hide_tower_panel()
+	ui.show_toast("已卖出，格子已释放，馋妖重新寻路")
+
+func _on_next_wave() -> void:
+	if not sim.can_start_wave():
+		return
+	var ok := sim.start_wave()
+	if ok:
+		sfx.play("wave", -6.0)
+		ui.hide_build_menu()
+		ui.show_toast("第 %d 波来袭 · AI 策略：%s" % [sim.wave_index + 1, sim.last_plan_text])
+		map_view.queue_redraw()
+
+# =========================================================
+# 建造菜单里的射程预览
+# =========================================================
+func preview_range_for(kind: String) -> void:
+	var cell: Vector2i = selected_cell if map.in_bounds(selected_cell) else hover_cell
+	if not map.in_bounds(cell):
+		return
+	map_view.preview_pos = map.cell_to_world(cell)
+	map_view.preview_range = float(Balance.TOWERS[kind]["range"])
+	map_view.queue_redraw()
+
+func clear_preview_range() -> void:
+	map_view.preview_range = 0.0
+	map_view.queue_redraw()
