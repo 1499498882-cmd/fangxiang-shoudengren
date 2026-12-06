@@ -5,9 +5,12 @@ extends Node2D
 
 var map: MapData
 var sim: Sim
+var font: Font
 
 var hover_cell := Vector2i(-99, -99)
 var hover_active := false
+var force_tip_gate := ""
+var force_tip_pos := Vector2.ZERO
 var hover_ok := false
 var preview_range := 0.0
 var preview_pos := Vector2.ZERO
@@ -507,6 +510,9 @@ func gate_at(world: Vector2) -> String:
 	return ""
 
 func _draw_gates() -> void:
+	if font == null:
+		font = load("res://assets/fonts/LXGWWenKai-Regular.ttf")
+	var prep: bool = sim != null and sim.state == Sim.State.PREP
 	for key in Balance.GATES:
 		var cell: Vector2i = Balance.GATES[key]
 		var c := map.cell_to_world(cell)
@@ -530,6 +536,44 @@ func _draw_gates() -> void:
 			c + Vector2(-8, -6), c + Vector2(8, -6), c + Vector2(0, 6)
 		])
 		draw_colored_polygon(tri, Color(0.92, 0.86, 1.0, 0.9))
+		# 悬停时在光标旁弹出明细（跟随鼠标）
+		if hovered and prep:
+			_draw_gate_tip(key, preview_pos)
+	# 截图/演示用：强制在某处显示提示
+	if force_tip_gate != "":
+		_draw_gate_tip(force_tip_gate, force_tip_pos)
+
+func _gate_queue_count(gate: String) -> int:
+	if sim == null:
+		return 0
+	# 准备期看预生成队列，战斗中看还没刷出来的队列
+	var src: Array = sim.pending_queue if sim.state == Sim.State.PREP else sim.spawn_queue
+	var n := 0
+	for item in src:
+		if item["gate"] == gate:
+			n += 1
+	return n
+
+func _draw_gate_tip(gate: String, mouse: Vector2) -> void:
+	var txt := sim.gate_preview_text(gate)
+	if txt == "":
+		return
+	var fs := 18
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var pad := 14.0
+	var w := tw + pad * 2.0
+	var h := 38.0
+	# 跟随光标：默认在右下，靠边时翻到另一侧
+	var p := mouse + Vector2(24.0, 20.0)
+	if p.x + w > 1890.0:
+		p.x = mouse.x - w - 24.0
+	if p.y + h > 1060.0:
+		p.y = mouse.y - h - 20.0
+	var r := Rect2(p, Vector2(w, h))
+	draw_rect(r, Color(0.08, 0.06, 0.12, 0.94), true)
+	draw_rect(r, Color(0.85, 0.72, 1.0, 0.85), false, 1.8)
+	draw_string(font, p + Vector2(pad, 25.0), txt,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.94, 0.80))
 
 func _draw_overlays() -> void:
 	if selected_tower != null and selected_tower in sim.towers:

@@ -47,6 +47,21 @@ func _draw() -> void:
 		_draw_bullet(b)
 	for fx in sim.effects:
 		_draw_effect(fx)
+	_draw_popups()
+
+func _draw_popups() -> void:
+	if font == null:
+		return
+	for p in sim.popups:
+		var t: float = p["t"]
+		var a: float = clampf(1.0 - t / 0.9, 0.0, 1.0)
+		var pos: Vector2 = p["pos"] + Vector2(0, -t * 52.0)
+		var txt: String = p["text"]
+		var fs := 22
+		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := pos - Vector2(w * 0.5, 0.0)
+		draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.12, 0.07, 0.0, a * 0.85))
+		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.84, 0.32, a))
 
 # ---------------- 依伯鱼丸摊 ----------------
 func _draw_goal() -> void:

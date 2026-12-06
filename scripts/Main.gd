@@ -51,8 +51,15 @@ func _ready() -> void:
 	ui.home_requested.connect(_on_home)
 	ui.replay_requested.connect(_on_replay)
 	ui.retry_requested.connect(_on_replay)
+	ui.back_home_requested.connect(_on_back_home)
+	ui.resolution_selected.connect(_on_resolution_selected)
+	ui.window_mode_selected.connect(_on_window_mode_selected)
 
 	_new_game()
+	if not ("--shot" in OS.get_cmdline_user_args()):
+		_load_settings()
+		_apply_window_mode()
+	print("[DISPLAY] screen=", DisplayServer.screen_get_size(), " window=", DisplayServer.window_get_size())
 	sfx.set_music_volume(ui._music_value)
 	sfx.set_sfx_volume(ui._sfx_value)
 
@@ -200,9 +207,9 @@ func _shot_mode() -> void:
 	img0.save_png(dir0 + "/shot_controls.png")
 	print("[SHOT] saved ", dir0 + "/shot_controls.png")
 	ui.close_controls()
-	# 开场画面
+	# 开场画面（等淡入完成再截）
 	ui.show_opening()
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.95).timeout
 	await RenderingServer.frame_post_draw
 	img0 = get_viewport().get_texture().get_image()
 	img0.save_png(dir0 + "/shot_opening.png")
@@ -210,7 +217,7 @@ func _shot_mode() -> void:
 	ui.hide_opening()
 	# 胜利画面
 	ui.show_victory({"time": 186.0, "lives": 12, "kills": 210, "built": 9})
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(1.15).timeout
 	await RenderingServer.frame_post_draw
 	img0 = get_viewport().get_texture().get_image()
 	img0.save_png(dir0 + "/shot_victory.png")
@@ -218,7 +225,7 @@ func _shot_mode() -> void:
 	ui.hide_victory()
 	# 失败画面
 	ui.show_defeat({"time": 95.0, "lives": 0, "kills": 63, "built": 4})
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(1.15).timeout
 	await RenderingServer.frame_post_draw
 	img0 = get_viewport().get_texture().get_image()
 	img0.save_png(dir0 + "/shot_defeat.png")
@@ -236,6 +243,24 @@ func _shot_mode() -> void:
 	for spec in specs:
 		sim.build_tower(spec[0], spec[1])
 	sim.gold = 420
+	# 准备期截图：三路出怪数量牌
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_prep.png")
+	print("[SHOT] saved ", dir0 + "/shot_prep.png")
+	# 悬停出怪门的跟随光标提示
+	var gate_keys := Balance.GATES.keys()
+	var gp_main: Vector2 = map.cell_to_world(Balance.GATES[gate_keys[0]]) + Vector2(0, 14)
+	map_view.force_tip_gate = gate_keys[0]
+	map_view.force_tip_pos = gp_main + Vector2(60.0, 30.0)
+	map_view.queue_redraw()
+	await get_tree().create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	img0 = get_viewport().get_texture().get_image()
+	img0.save_png(dir0 + "/shot_gate_tip.png")
+	print("[SHOT] saved ", dir0 + "/shot_gate_tip.png")
+	map_view.force_tip_gate = ""
 	sim.start_wave()
 	await get_tree().create_timer(7.0).timeout
 	await RenderingServer.frame_post_draw
@@ -402,11 +427,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_handle_key(event)
 
 func _handle_key(event: InputEventKey) -> void:
-	# 主菜单显示时不吃游戏快捷键
-	if ui.menu_root != null and ui.menu_root.visible:
+	# 主菜单显示时不吃游戏快捷键（显示模式切换除外）
+	if ui.menu_root != null and ui.menu_root.visible and event.keycode != KEY_F11:
 		return
-	# 暂停时只响 ESC，其余快捷键全部屏蔽
-	if paused and event.keycode != KEY_ESCAPE:
+	# 暂停时只响 ESC / F11
+	if paused and event.keycode != KEY_ESCAPE and event.keycode != KEY_F11:
 		return
 	match event.keycode:
 		KEY_ESCAPE:
@@ -416,6 +441,8 @@ func _handle_key(event: InputEventKey) -> void:
 				_on_resume_requested()
 			else:
 				_on_pause_requested()
+		KEY_F11:
+			_cycle_window_mode()
 		KEY_1:
 			_quick_build(0)
 		KEY_2:
@@ -472,6 +499,61 @@ func _on_speed_selected(x: int) -> void:
 func _on_quit_requested() -> void:
 	get_tree().quit()
 
+# ---------------- 显示模式：窗口 / 无边框 / 独占全屏 ----------------
+const RES_OPTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i.ZERO]
+
+func _target_size() -> Vector2i:
+	var opt: Vector2i = RES_OPTIONS[ui.res_index]
+	return DisplayServer.screen_get_size() if opt == Vector2i.ZERO else opt
+
+func _apply_window_mode() -> void:
+	var sz := _target_size()
+	match ui.window_mode_index:
+		0:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(sz)
+			var sc := DisplayServer.screen_get_size()
+			DisplayServer.window_set_position(Vector2i(maxi(0, (sc.x - sz.x) / 2), maxi(0, (sc.y - sz.y) / 2)))
+		1:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			# 先去掉边框再设尺寸，否则窗口会多出边框宽高导致非整数缩放（文字发糊）
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			DisplayServer.window_set_position(Vector2i.ZERO)
+			DisplayServer.window_set_size(sz)
+		2:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	_save_settings()
+
+func _cycle_window_mode() -> void:
+	ui._cycle_window_mode()
+
+func _on_window_mode_selected(_idx: int) -> void:
+	_apply_window_mode()
+
+func _on_resolution_selected(_idx: int) -> void:
+	# 独占全屏下改分辨率不生效，先退回无边框再应用
+	if ui.window_mode_index == 2:
+		ui.window_mode_index = 1
+		ui._refresh_mode_label()
+	_apply_window_mode()
+	ui.show_toast("分辨率已切换")
+
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://settings.cfg") == OK:
+		ui.window_mode_index = clampi(int(cf.get_value("display", "mode", 1)), 0, 2)
+		ui.res_index = clampi(int(cf.get_value("display", "res", 2)), 0, 3)
+		ui._refresh_res_label()
+		ui._refresh_mode_label()
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("display", "mode", ui.window_mode_index)
+	cf.set_value("display", "res", ui.res_index)
+	cf.save("user://settings.cfg")
+
 func _on_enter_battle() -> void:
 	# 开场结束，进入备战（游戏本来就停在第一波前的准备阶段）
 	ui.hide_opening()
@@ -480,6 +562,13 @@ func _on_home() -> void:
 	ui.hide_victory()
 	ui.hide_defeat()
 	ui.hide_result()
+	_new_game()
+	ui.show_menu()
+
+func _on_back_home() -> void:
+	# 暂停面板的「返回主界面」：结束本局，回主菜单
+	paused = false
+	ui.hide_pause()
 	_new_game()
 	ui.show_menu()
 
@@ -498,6 +587,8 @@ func _update_hover() -> void:
 			map_view.queue_redraw()
 		return
 	var mw := get_global_mouse_position()
+	# 传送门 / 建造预览都靠这个位置判定，必须每帧同步
+	map_view.preview_pos = mw
 	var gkey := map_view.gate_at(mw)
 	if gkey != "":
 		ui.set_gate_hint(sim.gate_preview_text(gkey))

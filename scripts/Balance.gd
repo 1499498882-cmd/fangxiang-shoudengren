@@ -38,41 +38,41 @@ const ENEMIES := {
 }
 
 # ---------- 塔 ----------
-# kind: single 单体 / slow 减速 / splash 范围
+# kind: single 单体 / slow 群体减速(0伤) / lock 锁定叠漆
+# costs: [建造价, 升到2级费, 升到3级费]；其余数组按等级 1/2/3 索引
 const TOWERS := {
 	"lantern": {
 		"name": "南后街花灯摊",
 		"kind": "single",
-		"cost": 55,
-		"damage": 26.0,
-		"range": 180.0,
-		"fire_rate": 1.3,         # 每秒射击次数
+		"costs": [55, 40, 65],
+		"range_cells": [2.25, 2.50, 2.75],
+		"interval": [0.90, 0.85, 0.80],
+		"damage": [10.0, 14.0, 19.0],
 		"proj_speed": 620.0,
 		"color": Color(1.0, 0.78, 0.36),
+		"desc": "单体补漏 · 专打最靠近鱼丸摊的馋鬼",
 	},
 	"tea": {
 		"name": "茉莉茶摊",
 		"kind": "slow",
-		"cost": 75,
-		"damage": 9.0,
-		"range": 165.0,
-		"fire_rate": 1.0,
-		"proj_speed": 460.0,
-		"slow_factor": 0.45,      # 速度乘数
-		"slow_duration": 1.8,
+		"costs": [75, 50, 80],
+		"range_cells": [2.00, 2.25, 2.50],
+		"interval": [1.0, 1.0, 1.0],
+		"damage": [0.0, 0.0, 0.0],
+		"slow_rate": [0.25, 0.30, 0.35],
 		"color": Color(0.72, 0.92, 0.66),
+		"desc": "茶香四溢 · 范围内全部馋鬼减速，不造成伤害",
 	},
 	"lacquer": {
 		"name": "脱胎漆器铺",
-		"kind": "splash",
-		"cost": 105,
-		"damage": 52.0,
-		"range": 215.0,
-		"fire_rate": 0.6,
-		"proj_speed": 380.0,
-		"splash_radius": 85.0,
-		"splash_ratio": 0.55,     # 溅射范围内伤害比例
+		"kind": "lock",
+		"costs": [105, 70, 100],
+		"range_cells": [3.00, 3.00, 3.25],
+		"interval": [1.0, 1.0, 1.0],
+		"damage": [0.0, 0.0, 0.0],
+		"hits": [[6.0, 6.0, 30.0], [8.0, 8.0, 43.0], [10.0, 10.0, 60.0]],
 		"color": Color(0.86, 0.42, 0.36),
+		"desc": "三笔叠漆 · 锁定血最厚的馋鬼，第三击开花",
 	},
 }
 
@@ -80,24 +80,43 @@ const TOWER_ORDER := ["lantern", "tea", "lacquer"]
 
 # 升级：最多 3 级（初始 1 级）
 const MAX_LEVEL := 3
-const UPGRADE_DAMAGE := 1.28
-const UPGRADE_RANGE := 1.07
-const UPGRADE_RATE := 1.12
-const UPGRADE_COST_RATIO := 0.8   # 升级费 = 建造价 × 0.8 × 当前等级
 
-## 按等级计算塔的实际数值
+## 按等级查塔的实际数值（表驱动，不再用倍率推算）
 static func tower_stat(kind: String, level: int, key: String) -> float:
 	var def: Dictionary = TOWERS[kind]
-	var base := float(def.get(key, 0.0))
-	var mul := 1.0
+	var i: int = clampi(level - 1, 0, 2)
 	match key:
-		"damage":
-			mul = pow(UPGRADE_DAMAGE, level - 1)
 		"range":
-			mul = pow(UPGRADE_RANGE, level - 1)
+			return float(def["range_cells"][i]) * float(CELL)
+		"interval":
+			return float(def["interval"][i])
 		"fire_rate":
-			mul = pow(UPGRADE_RATE, level - 1)
-	return base * mul
+			return 1.0 / maxf(float(def["interval"][i]), 0.05)
+		"damage":
+			return float(def["damage"][i])
+		"slow_rate":
+			var t: Array = def.get("slow_rate", [0.0, 0.0, 0.0])
+			return float(t[i])
+		"cost":
+			return float(def["costs"][0])
+		"proj_speed":
+			return float(def.get("proj_speed", 600.0))
+	return 0.0
+
+## 漆铺第 index 击（0/1/2）的伤害
+static func tower_hit(kind: String, level: int, index: int) -> float:
+	var def: Dictionary = TOWERS[kind]
+	var arr: Array = def.get("hits", [])
+	if arr.is_empty():
+		return 0.0
+	return float(arr[clampi(level - 1, 0, 2)][clampi(index, 0, 2)])
+
+## from_level(1/2) → 升到下一级的费用
+static func upgrade_price(kind: String, from_level: int) -> int:
+	var def: Dictionary = TOWERS[kind]
+	if from_level >= MAX_LEVEL:
+		return 0
+	return int(def["costs"][clampi(from_level, 1, 2)])
 
 # ---------- 波次 ----------
 # 每波：总数量、血量倍率、速度倍率、可选的 AI 进攻方案

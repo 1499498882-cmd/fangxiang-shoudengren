@@ -92,6 +92,8 @@ var last_plan_id: String = ""     # 上一波用过的方案，避免连续重�
 var last_plan_text: String = ""
 
 var kills: int = 0
+## 金币飘字 {pos, text, t}
+var popups: Array = []
 var built_count: int = 0
 var peak_enemies: int = 0
 var peak_bullets: int = 0
@@ -550,12 +552,16 @@ func _damage(e: Enemy, amount: float) -> void:
 		e.alive = false
 		kills += 1
 		gold += e.reward
+		popups.append({"pos": e.pos + Vector2(0, -e.radius - 4.0), "text": "+%d" % e.reward, "t": 0.0})
 		effects.append(_mk_effect(e.pos, e.radius * 2.2, 0.32, Color(0.75, 0.85, 1.0), "pop"))
 		_push_sfx("pop")
 
 func _update_effects(dt: float) -> void:
 	for fx in effects:
 		fx.t += dt
+	for p in popups:
+		p["t"] += dt
+	popups = popups.filter(func(p): return p["t"] < 0.9)
 
 func _cleanup() -> void:
 	enemies = enemies.filter(func(e): return e.alive)

@@ -19,6 +19,7 @@ signal enter_battle_requested
 signal home_requested
 signal replay_requested
 signal retry_requested
+signal back_home_requested
 
 var main
 var font: Font
@@ -42,6 +43,18 @@ var controls_layer: Control
 ## 从主菜单打开设置时隐藏「重新开始」和「退出」
 var settings_from_menu := false
 var btn_restart: Button
+var _build_hint_shown := false
+## 显示分辨率档位索引（0=720p 1=900p 2=1080p 3=屏幕）
+var res_index := 2
+var btn_res: Button
+var lbl_res: Label
+## 窗口模式：0=窗口 1=无边框 2=全屏
+var window_mode_index := 1
+var btn_mode: Button
+var lbl_mode: Label
+const WIN_LABELS := ["窗口", "无边框", "全屏"]
+signal window_mode_selected(idx: int)
+signal resolution_selected(idx: int)
 const MENU_DIR := "res://assets/ui/menu/"
 const GUIDE_TABS := ["guide_play.png", "guide_stalls.png", "guide_enemies.png"]
 # guide 面板内的热区（相对面板左上角）
@@ -390,33 +403,46 @@ func _build_story() -> void:
 	victory_layer.add_child(replay)
 
 	victory_stats = Label.new()
-	victory_stats.add_theme_font_size_override("font_size", 24)
-	victory_stats.add_theme_color_override("font_color", Color(0.99, 0.92, 0.78))
-	victory_stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	victory_stats.position = Vector2(1400, 935)
-	victory_stats.size = Vector2(470, 70)
-	victory_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var vs_bg := ColorRect.new()
-	vs_bg.color = Color(0.05, 0.04, 0.06, 0.58)
-	vs_bg.position = Vector2(1392, 926)
-	vs_bg.size = Vector2(490, 88)
-	vs_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	victory_layer.add_child(vs_bg)
+	victory_stats.add_theme_font_size_override("font_size", 22)
+	victory_stats.add_theme_color_override("font_color", Color(1.0, 0.95, 0.80))
+	victory_stats.add_theme_color_override("font_shadow_color", Color(0.05, 0.03, 0.02, 0.90))
+	victory_stats.position = Vector2(42, 466)
+	victory_stats.size = Vector2(436, 66)
+	victory_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	victory_layer.add_child(victory_stats)
 
 func show_opening() -> void:
-	opening_layer.visible = true
+	_fade_node(opening_layer, 1.0, 0.7)
 
 func hide_opening() -> void:
-	opening_layer.visible = false
+	_fade_node(opening_layer, 0.0, 0.45, true)
 
 func show_victory(stats: Dictionary) -> void:
 	victory_stats.text = _stats_text(stats)
-	victory_layer.visible = true
+	_fade_node(victory_layer, 1.0, 0.9)
 
 func hide_victory() -> void:
 	if victory_layer != null:
-		victory_layer.visible = false
+		_fade_node(victory_layer, 0.0, 0.4, true)
+
+# ---------------- 淡入淡出 ----------------
+var _fades: Dictionary = {}
+
+func _fade_node(node: Control, target: float, dur: float, hide_after: bool = false) -> void:
+	if node == null:
+		return
+	if _fades.has(node):
+		var old: Tween = _fades[node]
+		if old != null and old.is_valid():
+			old.kill()
+	if target > 0.0:
+		node.visible = true
+		node.modulate.a = 0.0
+	var tw := create_tween()
+	_fades[node] = tw
+	tw.tween_property(node, "modulate:a", target, dur).set_trans(Tween.TRANS_SINE)
+	if hide_after:
+		tw.tween_callback(func(): node.visible = false)
 
 func _build_defeat() -> void:
 	defeat_layer = Control.new()
@@ -465,27 +491,21 @@ func _build_defeat() -> void:
 	defeat_layer.add_child(dhome)
 
 	defeat_stats = Label.new()
-	defeat_stats.add_theme_font_size_override("font_size", 24)
-	defeat_stats.add_theme_color_override("font_color", Color(0.99, 0.92, 0.78))
-	defeat_stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	defeat_stats.position = Vector2(1400, 935)
-	defeat_stats.size = Vector2(470, 70)
-	defeat_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var ds_bg := ColorRect.new()
-	ds_bg.color = Color(0.05, 0.04, 0.06, 0.58)
-	ds_bg.position = Vector2(1392, 926)
-	ds_bg.size = Vector2(490, 88)
-	ds_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	defeat_layer.add_child(ds_bg)
+	defeat_stats.add_theme_font_size_override("font_size", 22)
+	defeat_stats.add_theme_color_override("font_color", Color(0.99, 0.93, 0.80))
+	defeat_stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	defeat_stats.position = Vector2(42, 368)
+	defeat_stats.size = Vector2(436, 66)
+	defeat_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	defeat_layer.add_child(defeat_stats)
 
 func show_defeat(stats: Dictionary) -> void:
 	defeat_stats.text = _stats_text(stats)
-	defeat_layer.visible = true
+	_fade_node(defeat_layer, 1.0, 0.9)
 
 func hide_defeat() -> void:
 	if defeat_layer != null:
-		defeat_layer.visible = false
+		_fade_node(defeat_layer, 0.0, 0.4, true)
 
 func _stats_text(stats: Dictionary) -> String:
 	return "用时 %.1f 秒   剩余命数 %d\n总击杀 %d   建塔 %d 座" % [
@@ -519,8 +539,8 @@ func _panel_style(bg: Color, border: Color, radius: int = 10, border_w: int = 1)
 	s.content_margin_right = 18
 	s.content_margin_top = 12
 	s.content_margin_bottom = 12
-	# 深色半透明遮罩下依然要能看清金色边框
-	s.modulate_color = Color(0.96, 0.96, 0.96, 0.97)
+	# 只取传入颜色的 alpha —— 之前这里写死 0.97，所以无论怎么调透明度都不生效
+	s.modulate_color = Color(1.0, 1.0, 1.0, bg.a)
 	return s
 
 func _btn_tex(path: String, mod: Color = Color.WHITE) -> StyleBoxTexture:
@@ -659,7 +679,7 @@ func _style_button(b: Button, bg: Color, border: Color) -> void:
 # ---------------- 建造菜单 ----------------
 func _build_build_menu() -> void:
 	build_menu = PanelContainer.new()
-	build_menu.add_theme_stylebox_override("panel", _panel_style(Color(0.075, 0.07, 0.10, 0.97), C_LINE, 12, 2))
+	build_menu.add_theme_stylebox_override("panel", _panel_style(Color(0.075, 0.07, 0.10, 0.42), C_LINE, 12, 2))
 	build_menu.visible = false
 	build_menu.size = Vector2(330, 300)
 	root.add_child(build_menu)
@@ -672,7 +692,7 @@ func show_build_menu(cell: Vector2i, cell_pos: Vector2, gold: int) -> void:
 		c.queue_free()
 	var title := _mk_label("建造防御设施", 22, C_GOLD)
 	build_box.add_child(title)
-	var hint := _mk_label("点选塔位 · 右键取消", 15, C_DIM)
+	var hint := _mk_label("右键 / 点空白处 关闭", 16, Color(0.95, 0.78, 0.45))
 	build_box.add_child(hint)
 	for i in Balance.TOWER_ORDER.size():
 		var kind: String = Balance.TOWER_ORDER[i]
@@ -719,14 +739,24 @@ func show_build_menu(cell: Vector2i, cell_pos: Vector2, gold: int) -> void:
 		b.mouse_exited.connect(func(): _on_build_unhover())
 		build_box.add_child(b)
 	var sz := Vector2(340, 78 + Balance.TOWER_ORDER.size() * 70 + 20)
+	build_menu.custom_minimum_size = sz
+	build_menu.size = sz
+	build_menu.reset_size()
 	build_menu.size = sz
 	var vp := Vector2(1920, 1080)
-	var pos := cell_pos + Vector2(44, -sz.y * 0.5)
-	if pos.x + sz.x > vp.x - 20:
-		pos.x = cell_pos.x - sz.x - 44
-	pos.y = clampf(pos.y, 100, vp.y - sz.y - 100)
+	# 优先放格子右侧（怪物从左侧来，右侧遮挡最少），放不下才放左侧
+	var pos: Vector2
+	if cell_pos.x + 32.0 + sz.x <= vp.x - 16.0:
+		pos = Vector2(cell_pos.x + 32.0, cell_pos.y - sz.y * 0.5)
+	else:
+		pos = Vector2(cell_pos.x - sz.x - 32.0, cell_pos.y - sz.y * 0.5)
+	pos.x = clampf(pos.x, 16.0, vp.x - sz.x - 16.0)
+	pos.y = clampf(pos.y, 104.0, vp.y - sz.y - 100.0)
 	build_menu.position = pos
 	build_menu.visible = true
+	if not _build_hint_shown:
+		_build_hint_shown = true
+		show_toast("右键 或 点空白处 可以关掉这个面板")
 
 func _tower_desc(kind: String) -> String:
 	match kind:
@@ -1044,31 +1074,31 @@ func _build_pause_panel() -> void:
 	pause_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pause_stage.add_child(pause_panel)
 
-	_add_pause_tex(pause_panel, "panel.png", Vector2.ZERO)
+	_add_pause_tex(pause_panel, "panel_noline.png", Vector2.ZERO)
 	_add_pause_tex(pause_panel, "brand.png", Vector2(48, 28))
 	_add_pause_tex(pause_panel, "title.png", Vector2(46, 61))
 	_add_pause_tex(pause_panel, "paper_umbrella.png", Vector2(510, 28))
 
-	# 音乐音量
-	_add_pause_tex(pause_panel, "icon_music.png", Vector2(45, 174))
-	_add_pause_tex(pause_panel, "music.png", Vector2(90, 175))
-	_music_slider = _add_pause_slider(pause_panel, Vector2(255, 178), _music_value)
+	# 音乐音量（区间 136~233）
+	_add_pause_tex(pause_panel, "icon_music.png", Vector2(45, 168))
+	_add_pause_tex(pause_panel, "music.png", Vector2(90, 169))
+	_music_slider = _add_pause_slider(pause_panel, Vector2(255, 172), _music_value)
 	_music_slider.value_changed.connect(_on_music_slider)
-	_lbl_music = _add_value_label(pause_panel, "%d%%" % int(round(_music_value * 100.0)), Vector2(620, 168))
+	_lbl_music = _add_value_label(pause_panel, "%d%%" % int(round(_music_value * 100.0)), Vector2(620, 162))
 
-	# 音效音量
-	_add_pause_tex(pause_panel, "icon_sfx.png", Vector2(45, 257))
-	_add_pause_tex(pause_panel, "sfx.png", Vector2(90, 258))
-	_sfx_slider = _add_pause_slider(pause_panel, Vector2(255, 261), _sfx_value)
+	# 音效音量（区间 234~316）
+	_add_pause_tex(pause_panel, "icon_sfx.png", Vector2(45, 259))
+	_add_pause_tex(pause_panel, "sfx.png", Vector2(90, 260))
+	_sfx_slider = _add_pause_slider(pause_panel, Vector2(255, 263), _sfx_value)
 	_sfx_slider.value_changed.connect(_on_sfx_slider)
-	_lbl_sfx = _add_value_label(pause_panel, "%d%%" % int(round(_sfx_value * 100.0)), Vector2(620, 251))
+	_lbl_sfx = _add_value_label(pause_panel, "%d%%" % int(round(_sfx_value * 100.0)), Vector2(620, 253))
 
-	# 游戏倍速（三个互斥 chip）
-	_add_pause_tex(pause_panel, "icon_speed.png", Vector2(45, 351))
-	_add_pause_tex(pause_panel, "speed.png", Vector2(90, 352))
+	# 游戏倍速（区间 317~426 上半）
+	_add_pause_tex(pause_panel, "icon_speed.png", Vector2(45, 322))
+	_add_pause_tex(pause_panel, "speed.png", Vector2(90, 323))
 	for i in 3:
 		var chip := Button.new()
-		chip.position = Vector2(303 + i * 117, 344)
+		chip.position = Vector2(303 + i * 117, 317)
 		chip.size = Vector2(96, 46)
 		chip.custom_minimum_size = chip.size
 		chip.focus_mode = Control.FOCUS_NONE
@@ -1081,12 +1111,43 @@ func _build_pause_panel() -> void:
 		chip.pressed.connect(_on_speed_chip.bind(i + 1))
 	_refresh_speed_chips()
 
-	# 继续 / 重新开始 / 退出
-	btn_resume = _add_pause_button(pause_panel, "main", Vector2(45, 448), Vector2(280, 55))
+	# 显示：分辨率 + 窗口模式（两个并排按钮）
+	var res_lbl := _mk_label("显示", 20, C_TEXT)
+	res_lbl.position = Vector2(45, 384)
+	res_lbl.size = Vector2(88, 28)
+	pause_panel.add_child(res_lbl)
+	btn_res = _add_pause_button(pause_panel, "chip", Vector2(138, 374), Vector2(212, 46))
+	lbl_res = Label.new()
+	lbl_res.add_theme_font_size_override("font_size", 18)
+	lbl_res.add_theme_color_override("font_color", Color(0.24, 0.17, 0.11))
+	lbl_res.position = Vector2(0, 11)
+	lbl_res.size = Vector2(212, 24)
+	lbl_res.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_res.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_res.add_child(lbl_res)
+	btn_res.pressed.connect(_cycle_resolution)
+	_refresh_res_label()
+
+	btn_mode = _add_pause_button(pause_panel, "chip", Vector2(362, 374), Vector2(212, 46))
+	lbl_mode = Label.new()
+	lbl_mode.add_theme_font_size_override("font_size", 18)
+	lbl_mode.add_theme_color_override("font_color", Color(0.24, 0.17, 0.11))
+	lbl_mode.position = Vector2(0, 11)
+	lbl_mode.size = Vector2(212, 24)
+	lbl_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_mode.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_mode.add_child(lbl_mode)
+	btn_mode.pressed.connect(_cycle_window_mode)
+	_refresh_mode_label()
+
+	# 盖掉贴图自带的 3 条分隔线（已改用 panel_noline.png，无需遮罩）
+
+	# 继续 / 重新开始 / 退出（区间 427~518）
+	btn_resume = _add_pause_button(pause_panel, "main", Vector2(45, 440), Vector2(280, 55))
 	_add_pause_tex(btn_resume, "resume.png", Vector2(90, 13))
 	btn_resume.pressed.connect(func(): resume_requested.emit())
 
-	btn_restart = _add_pause_button(pause_panel, "secondary", Vector2(340, 448), Vector2(180, 55))
+	btn_restart = _add_pause_button(pause_panel, "secondary", Vector2(340, 440), Vector2(180, 55))
 	var rl := Label.new()
 	rl.text = "重新开始"
 	rl.add_theme_font_size_override("font_size", 22)
@@ -1098,9 +1159,17 @@ func _build_pause_panel() -> void:
 	btn_restart.add_child(rl)
 	btn_restart.pressed.connect(func(): restart_requested.emit())
 
-	btn_exit_confirm = _add_pause_button(pause_panel, "secondary", Vector2(535, 448), Vector2(140, 55))
-	_add_pause_tex(btn_exit_confirm, "exit.png", Vector2(24, 14))
-	btn_exit_confirm.pressed.connect(open_quit_confirm)
+	btn_exit_confirm = _add_pause_button(pause_panel, "secondary", Vector2(535, 440), Vector2(140, 55))
+	var bh := Label.new()
+	bh.text = "返回主界面"
+	bh.add_theme_font_size_override("font_size", 19)
+	bh.add_theme_color_override("font_color", Color(0.26, 0.17, 0.11))
+	bh.position = Vector2(0, 14)
+	bh.size = Vector2(140, 28)
+	bh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_exit_confirm.add_child(bh)
+	btn_exit_confirm.pressed.connect(func(): back_home_requested.emit())
 
 func _build_quit_confirm() -> void:
 	confirm_layer = Control.new()
@@ -1154,6 +1223,36 @@ func _refresh_speed_chips() -> void:
 		b.add_theme_stylebox_override("hover", _pause_style("chip_selected" if on else "chip_hover"))
 		b.add_theme_stylebox_override("pressed", _pause_style("chip_pressed"))
 		_speed_icons[i].texture = load("res://assets/ui/pause/speed_%d_%s.png" % [i + 1, "on" if on else "off"])
+
+func _on_res_chip(idx: int) -> void:
+	if idx == res_index:
+		return
+	res_index = idx
+	_refresh_res_label()
+	resolution_selected.emit(idx)
+
+const RES_LABELS := ["1280 × 720", "1600 × 900", "1920 × 1080", "跟随屏幕"]
+
+func _cycle_resolution() -> void:
+	res_index = (res_index + 1) % RES_LABELS.size()
+	_refresh_res_label()
+	resolution_selected.emit(res_index)
+
+func _refresh_res_label() -> void:
+	if lbl_res != null:
+		lbl_res.text = RES_LABELS[res_index] + "  ▸"
+
+func _cycle_window_mode() -> void:
+	window_mode_index = (window_mode_index + 1) % WIN_LABELS.size()
+	_refresh_mode_label()
+	window_mode_selected.emit(window_mode_index)
+
+func _refresh_mode_label() -> void:
+	if lbl_mode != null:
+		lbl_mode.text = WIN_LABELS[window_mode_index] + "  ▸"
+
+func _refresh_res_chips() -> void:
+	_refresh_res_label()
 
 func show_pause(speed_now: int) -> void:
 	_pause_speed = clampi(speed_now, 1, 3)

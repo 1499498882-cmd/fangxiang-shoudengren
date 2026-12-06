@@ -1,0 +1,330 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://tower_fx/tea_ring.png" id="tea_ring"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/tea_source.png" id="tea_source"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/tea_slow.png" id="tea_slow"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/lacquer_one.png" id="lacquer_one"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/lacquer_two.png" id="lacquer_two"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/lacquer_bloom.png" id="lacquer_bloom"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/lacquer_stroke.png" id="lacquer_stroke"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/lantern_bolt.png" id="lantern_bolt"]
+
+[ext_resource type="Texture2D" path="res://tower_fx/lantern_hit.png" id="lantern_hit"]
+
+[sub_resource type="AtlasTexture" id="tea_ring_0"]
+atlas = ExtResource("tea_ring")
+region = Rect2(0, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_1"]
+atlas = ExtResource("tea_ring")
+region = Rect2(200, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_2"]
+atlas = ExtResource("tea_ring")
+region = Rect2(400, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_3"]
+atlas = ExtResource("tea_ring")
+region = Rect2(600, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_4"]
+atlas = ExtResource("tea_ring")
+region = Rect2(800, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_5"]
+atlas = ExtResource("tea_ring")
+region = Rect2(1000, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_6"]
+atlas = ExtResource("tea_ring")
+region = Rect2(1200, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_7"]
+atlas = ExtResource("tea_ring")
+region = Rect2(1400, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_8"]
+atlas = ExtResource("tea_ring")
+region = Rect2(1600, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_9"]
+atlas = ExtResource("tea_ring")
+region = Rect2(1800, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_10"]
+atlas = ExtResource("tea_ring")
+region = Rect2(2000, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_ring_11"]
+atlas = ExtResource("tea_ring")
+region = Rect2(2200, 0, 200, 200)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_0"]
+atlas = ExtResource("tea_source")
+region = Rect2(0, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_1"]
+atlas = ExtResource("tea_source")
+region = Rect2(48, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_2"]
+atlas = ExtResource("tea_source")
+region = Rect2(96, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_3"]
+atlas = ExtResource("tea_source")
+region = Rect2(144, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_4"]
+atlas = ExtResource("tea_source")
+region = Rect2(192, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_5"]
+atlas = ExtResource("tea_source")
+region = Rect2(240, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_6"]
+atlas = ExtResource("tea_source")
+region = Rect2(288, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_7"]
+atlas = ExtResource("tea_source")
+region = Rect2(336, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_8"]
+atlas = ExtResource("tea_source")
+region = Rect2(384, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_9"]
+atlas = ExtResource("tea_source")
+region = Rect2(432, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_10"]
+atlas = ExtResource("tea_source")
+region = Rect2(480, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_source_11"]
+atlas = ExtResource("tea_source")
+region = Rect2(528, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_0"]
+atlas = ExtResource("tea_slow")
+region = Rect2(0, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_1"]
+atlas = ExtResource("tea_slow")
+region = Rect2(38, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_2"]
+atlas = ExtResource("tea_slow")
+region = Rect2(76, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_3"]
+atlas = ExtResource("tea_slow")
+region = Rect2(114, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_4"]
+atlas = ExtResource("tea_slow")
+region = Rect2(152, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_5"]
+atlas = ExtResource("tea_slow")
+region = Rect2(190, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_6"]
+atlas = ExtResource("tea_slow")
+region = Rect2(228, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_7"]
+atlas = ExtResource("tea_slow")
+region = Rect2(266, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_8"]
+atlas = ExtResource("tea_slow")
+region = Rect2(304, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_9"]
+atlas = ExtResource("tea_slow")
+region = Rect2(342, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_10"]
+atlas = ExtResource("tea_slow")
+region = Rect2(380, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tea_slow_11"]
+atlas = ExtResource("tea_slow")
+region = Rect2(418, 0, 38, 22)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_one_0"]
+atlas = ExtResource("lacquer_one")
+region = Rect2(0, 0, 32, 28)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_two_0"]
+atlas = ExtResource("lacquer_two")
+region = Rect2(0, 0, 32, 28)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_0"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(0, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_1"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(48, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_2"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(96, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_3"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(144, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_4"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(192, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_5"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(240, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_6"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(288, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_bloom_7"]
+atlas = ExtResource("lacquer_bloom")
+region = Rect2(336, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_stroke_0"]
+atlas = ExtResource("lacquer_stroke")
+region = Rect2(0, 0, 36, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_stroke_1"]
+atlas = ExtResource("lacquer_stroke")
+region = Rect2(36, 0, 36, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_stroke_2"]
+atlas = ExtResource("lacquer_stroke")
+region = Rect2(72, 0, 36, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lacquer_stroke_3"]
+atlas = ExtResource("lacquer_stroke")
+region = Rect2(108, 0, 36, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_bolt_0"]
+atlas = ExtResource("lantern_bolt")
+region = Rect2(0, 0, 24, 18)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_bolt_1"]
+atlas = ExtResource("lantern_bolt")
+region = Rect2(24, 0, 24, 18)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_bolt_2"]
+atlas = ExtResource("lantern_bolt")
+region = Rect2(48, 0, 24, 18)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_bolt_3"]
+atlas = ExtResource("lantern_bolt")
+region = Rect2(72, 0, 24, 18)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_hit_0"]
+atlas = ExtResource("lantern_hit")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_hit_1"]
+atlas = ExtResource("lantern_hit")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_hit_2"]
+atlas = ExtResource("lantern_hit")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_hit_3"]
+atlas = ExtResource("lantern_hit")
+region = Rect2(96, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_hit_4"]
+atlas = ExtResource("lantern_hit")
+region = Rect2(128, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lantern_hit_5"]
+atlas = ExtResource("lantern_hit")
+region = Rect2(160, 0, 32, 32)
+filter_clip = true
+
+[resource]
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("tea_ring_0")}, {"duration": 1.0, "texture": SubResource("tea_ring_1")}, {"duration": 1.0, "texture": SubResource("tea_ring_2")}, {"duration": 1.0, "texture": SubResource("tea_ring_3")}, {"duration": 1.0, "texture": SubResource("tea_ring_4")}, {"duration": 1.0, "texture": SubResource("tea_ring_5")}, {"duration": 1.0, "texture": SubResource("tea_ring_6")}, {"duration": 1.0, "texture": SubResource("tea_ring_7")}, {"duration": 1.0, "texture": SubResource("tea_ring_8")}, {"duration": 1.0, "texture": SubResource("tea_ring_9")}, {"duration": 1.0, "texture": SubResource("tea_ring_10")}, {"duration": 1.0, "texture": SubResource("tea_ring_11")}], "loop": true, "name": &"tea_ring", "speed": 8.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("tea_source_0")}, {"duration": 1.0, "texture": SubResource("tea_source_1")}, {"duration": 1.0, "texture": SubResource("tea_source_2")}, {"duration": 1.0, "texture": SubResource("tea_source_3")}, {"duration": 1.0, "texture": SubResource("tea_source_4")}, {"duration": 1.0, "texture": SubResource("tea_source_5")}, {"duration": 1.0, "texture": SubResource("tea_source_6")}, {"duration": 1.0, "texture": SubResource("tea_source_7")}, {"duration": 1.0, "texture": SubResource("tea_source_8")}, {"duration": 1.0, "texture": SubResource("tea_source_9")}, {"duration": 1.0, "texture": SubResource("tea_source_10")}, {"duration": 1.0, "texture": SubResource("tea_source_11")}], "loop": true, "name": &"tea_source", "speed": 8.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("tea_slow_0")}, {"duration": 1.0, "texture": SubResource("tea_slow_1")}, {"duration": 1.0, "texture": SubResource("tea_slow_2")}, {"duration": 1.0, "texture": SubResource("tea_slow_3")}, {"duration": 1.0, "texture": SubResource("tea_slow_4")}, {"duration": 1.0, "texture": SubResource("tea_slow_5")}, {"duration": 1.0, "texture": SubResource("tea_slow_6")}, {"duration": 1.0, "texture": SubResource("tea_slow_7")}, {"duration": 1.0, "texture": SubResource("tea_slow_8")}, {"duration": 1.0, "texture": SubResource("tea_slow_9")}, {"duration": 1.0, "texture": SubResource("tea_slow_10")}, {"duration": 1.0, "texture": SubResource("tea_slow_11")}], "loop": true, "name": &"tea_slow", "speed": 8.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("lacquer_one_0")}], "loop": true, "name": &"lacquer_one", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("lacquer_two_0")}], "loop": true, "name": &"lacquer_two", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("lacquer_bloom_0")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_1")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_2")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_3")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_4")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_5")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_6")}, {"duration": 1.0, "texture": SubResource("lacquer_bloom_7")}], "loop": false, "name": &"lacquer_bloom", "speed": 16.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("lacquer_stroke_0")}, {"duration": 1.0, "texture": SubResource("lacquer_stroke_1")}, {"duration": 1.0, "texture": SubResource("lacquer_stroke_2")}, {"duration": 1.0, "texture": SubResource("lacquer_stroke_3")}], "loop": false, "name": &"lacquer_stroke", "speed": 20.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("lantern_bolt_0")}, {"duration": 1.0, "texture": SubResource("lantern_bolt_1")}, {"duration": 1.0, "texture": SubResource("lantern_bolt_2")}, {"duration": 1.0, "texture": SubResource("lantern_bolt_3")}], "loop": true, "name": &"lantern_bolt", "speed": 12.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("lantern_hit_0")}, {"duration": 1.0, "texture": SubResource("lantern_hit_1")}, {"duration": 1.0, "texture": SubResource("lantern_hit_2")}, {"duration": 1.0, "texture": SubResource("lantern_hit_3")}, {"duration": 1.0, "texture": SubResource("lantern_hit_4")}, {"duration": 1.0, "texture": SubResource("lantern_hit_5")}], "loop": false, "name": &"lantern_hit", "speed": 18.0}]
