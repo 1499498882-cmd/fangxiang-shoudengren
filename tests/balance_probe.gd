@@ -36,7 +36,7 @@ func run_one(seed_value: int) -> Dictionary:
 			# 每波前：先尽量补塔，再升级
 			for spot in spots:
 				var k: String = cycle[built % cycle.size()]
-				var c: int = Balance.TOWERS[k]["cost"]
+				var c: int = Balance.TOWERS[k]["costs"][0]
 				if sim.tower_at(spot) == null and sim.gold >= c:
 					if sim.build_tower(spot, k)["ok"]:
 						built += 1

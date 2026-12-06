@@ -700,7 +700,7 @@ func show_build_menu(cell: Vector2i, cell_pos: Vector2, gold: int) -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 62)
-		b.disabled = gold < int(def["cost"])
+		b.disabled = gold < int(def["costs"][0])
 		_style_button(b, Color(0.16, 0.15, 0.20), Color(0.42, 0.36, 0.28))
 		var hb := HBoxContainer.new()
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -725,12 +725,12 @@ func show_build_menu(cell: Vector2i, cell_pos: Vector2, gold: int) -> void:
 		info.add_theme_constant_override("separation", 0)
 		hb.add_child(info)
 		var n := _mk_label("%d  %s" % [i + 1, def["name"]], 20,
-			C_TEXT if gold >= int(def["cost"]) else Color(0.55, 0.55, 0.58))
+			C_TEXT if gold >= int(def["costs"][0]) else Color(0.55, 0.55, 0.58))
 		info.add_child(n)
 		var desc := _mk_label(_tower_desc(kind), 14, C_DIM)
 		info.add_child(desc)
-		var price := _mk_label("%d 金" % int(def["cost"]), 19,
-			C_GOLD if gold >= int(def["cost"]) else Color(0.75, 0.40, 0.36))
+		var price := _mk_label("%d 金" % int(def["costs"][0]), 19,
+			C_GOLD if gold >= int(def["costs"][0]) else Color(0.75, 0.40, 0.36))
 		price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(price)
 		var k := kind
@@ -797,14 +797,22 @@ func show_tower_panel(t, cell_pos: Vector2) -> void:
 	tower_box.add_child(title)
 	var dmg := Balance.tower_stat(t.kind, t.level, "damage")
 	var rng := Balance.tower_stat(t.kind, t.level, "range")
-	var rate := Balance.tower_stat(t.kind, t.level, "fire_rate")
-	tower_box.add_child(_mk_label("伤害  %.0f   |   射程  %.0f" % [dmg, rng], 18))
-	tower_box.add_child(_mk_label("攻速  %.2f 次/秒" % rate, 18))
+	var interval := Balance.tower_stat(t.kind, t.level, "interval")
 	if t.kind == "tea":
-		tower_box.add_child(_mk_label("减速  %d%% · %.1f 秒" % [
-			int((1.0 - float(def["slow_factor"])) * 100.0), float(def["slow_duration"])], 17, Color(0.72, 0.92, 0.70)))
-	if t.kind == "lacquer":
-		tower_box.add_child(_mk_label("溅射半径  %.0f" % float(def["splash_radius"]), 17, Color(1.0, 0.72, 0.55)))
+		var rate_pct := int(round(Balance.tower_stat(t.kind, t.level, "slow_rate") * 100.0))
+		tower_box.add_child(_mk_label("减速  %d%%   |   射程  %.0f" % [rate_pct, rng], 18, Color(0.72, 0.92, 0.70)))
+		tower_box.add_child(_mk_label("范围内全部馋鬼降速，不造成伤害", 16, C_DIM))
+	elif t.kind == "lacquer":
+		var h1 := Balance.tower_hit(t.kind, t.level, 0)
+		var h2 := Balance.tower_hit(t.kind, t.level, 1)
+		var h3 := Balance.tower_hit(t.kind, t.level, 2)
+		tower_box.add_child(_mk_label("三击  %.0f → %.0f → %.0f" % [h1, h2, h3], 18, Color(1.0, 0.72, 0.55)))
+		tower_box.add_child(_mk_label("射程  %.0f   |   间隔  %.2f 秒" % [rng, interval], 18))
+		tower_box.add_child(_mk_label("锁定血最厚的一只，出圈即断漆", 16, C_DIM))
+	else:
+		tower_box.add_child(_mk_label("伤害  %.0f   |   射程  %.0f" % [dmg, rng], 18))
+		tower_box.add_child(_mk_label("间隔  %.2f 秒（%.2f 发/秒）" % [interval, 1.0 / maxf(interval, 0.05)], 18))
+		tower_box.add_child(_mk_label("优先打最靠近鱼丸摊的馋鬼", 16, C_DIM))
 	tower_box.add_child(HSeparator.new())
 
 	var hb := HBoxContainer.new()

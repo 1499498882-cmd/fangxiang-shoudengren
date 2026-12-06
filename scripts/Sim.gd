@@ -24,6 +24,10 @@ class Enemy:
 	var wobble: float = 0.0
 	var facing: int = 1
 	var side: String = "main"        # 出生侧（main / left / right），普通怪用来看偏好
+	## 当前覆盖它的茶摊：tower_id -> 减速率（每帧由 _refresh_slow 重算）
+	var slow_sources: Dictionary = {}
+	## 被哪些漆铺叠了几层漆纹：tower_id -> 已命中次数(1..2)
+	var lacquer_marks: Dictionary = {}
 	var topo_ver: int = -1           # 当前路径基于的通行网格版本
 	var fire_ver: int = -1           # 当前路径基于的火力图版本
 
@@ -38,6 +42,10 @@ class Tower:
 	var aim: float = -PI / 2.0
 	var fire_flash: float = 0.0
 	var total_damage: float = 0.0
+	## 漆铺锁定的目标 id（-1 = 未锁定）
+	var lock_id: int = -1
+	## 漆铺当前已命中次数（0/1/2，第三次后归零）
+	var lacquer_hits: int = 0
 
 class Bullet:
 	var pos: Vector2 = Vector2.ZERO
@@ -54,6 +62,8 @@ class Bullet:
 	var splash_ratio: float = 0.5
 	var slow_factor: float = 1.0
 	var slow_duration: float = 0.0
+	## 发射它的塔（用于统计输出）
+	var owner_tower = null
 
 class Effect:
 	var pos: Vector2 = Vector2.ZERO
@@ -102,6 +112,8 @@ var sfx: Array = []               # 待播放音效事件（由视图层限流�
 
 var _next_id: int = 1
 var gate_use: Dictionary = {}    # 统计各出生口使用次数
+## 漏怪记录，便于平衡分析
+var leaks: Array = []
 
 func _init(m: MapData = null, seed_value: int = 0) -> void:
 	map = m if m else MapData.new()
@@ -133,7 +145,7 @@ func can_build(cell: Vector2i, kind: String) -> Dictionary:
 		# 正跨入的下一格同样不能落塔，否则会把馋妖压进塔里
 		if e.path_idx + 1 < e.path.size() and e.path[e.path_idx + 1] == cell:
 			return {"ok": false, "reason": "馋妖正挡住这一格"}
-	var cost: int = Balance.TOWERS[kind]["cost"]
+	var cost: int = Balance.TOWERS[kind]["costs"][0]
 	if gold < cost:
 		return {"ok": false, "reason": "金币不足"}
 	# 通路校验：临时封住，从主灯反向做一次连通性检查，
@@ -160,7 +172,7 @@ func build_tower(cell: Vector2i, kind: String) -> Dictionary:
 	var check := can_build(cell, kind)
 	if not check["ok"]:
 		return check
-	var cost: int = Balance.TOWERS[kind]["cost"]
+	var cost: int = Balance.TOWERS[kind]["costs"][0]
 	gold -= cost
 	map.set_blocked(cell, true)
 	var t := Tower.new()
@@ -187,7 +199,7 @@ func tower_at(cell: Vector2i) -> Tower:
 func upgrade_cost(t: Tower) -> int:
 	if t.level >= Balance.MAX_LEVEL:
 		return -1
-	return int(Balance.TOWERS[t.kind]["cost"] * Balance.UPGRADE_COST_RATIO * t.level)
+	return Balance.upgrade_price(t.kind, t.level)
 
 func upgrade_tower(t: Tower) -> Dictionary:
 	if t == null:
@@ -310,7 +322,8 @@ func _plan_spawns(wave: Dictionary, plan: Dictionary) -> void:
 		kinds.sort_custom(func(a, b): return _order_rank(a, "thick_first") < _order_rank(b, "thick_first"))
 	elif plan["order"] == "fast_first":
 		kinds.sort_custom(func(a, b): return _order_rank(a, "fast_first") < _order_rank(b, "fast_first"))
-	var batches := clampi(int(ceil(float(count) / 16.0)), 3, 9)
+	# 分批出怪：批内拉长到 0.34 秒一只，批与批之间留出喘息，避免一波怪糊成一坨
+	var batches := clampi(int(ceil(float(count) / 8.0)), 4, 10)
 	var per := int(ceil(float(count) / float(batches)))
 	var idx := 0
 	for b in batches:
@@ -318,7 +331,7 @@ func _plan_spawns(wave: Dictionary, plan: Dictionary) -> void:
 		for j in per:
 			if idx >= kinds.size():
 				break
-			var t := float(b) * 1.15 + float(j) * 0.13
+			var t := float(b) * 2.35 + float(j) * 0.34
 			spawn_queue.append({"t": t, "kind": kinds[idx], "gate": gate})
 			idx += 1
 
@@ -360,6 +373,7 @@ func step(dt: float) -> void:
 	time_elapsed += dt
 	wave_clock += dt
 	_update_spawner()
+	_refresh_slow()
 	_move_enemies(dt)
 	_update_towers(dt)
 	_update_bullets(dt)
@@ -407,14 +421,11 @@ func _move_enemies(dt: float) -> void:
 	for e in enemies:
 		if not e.alive:
 			continue
-		if e.slow_timer > 0.0:
-			e.slow_timer -= dt
-			if e.slow_timer <= 0.0:
-				e.slow_factor = 1.0
 		if e.flash > 0.0:
 			e.flash -= dt
 		e.wobble += dt * 1.0
-		var spd: float = e.speed * (e.slow_factor if e.slow_timer > 0.0 else 1.0)
+		# 减速由 _refresh_slow 每帧写入 slow_factor（多茶圈只取最强）
+		var spd: float = e.speed * e.slow_factor
 		var move: float = spd * dt
 		var guard := 0
 		var prev_x: float = e.pos.x
@@ -441,62 +452,161 @@ func _move_enemies(dt: float) -> void:
 
 func _on_enemy_reached(e: Enemy) -> void:
 	e.alive = false
+	_drop_locks_on(e)
 	lives -= e.life_damage
+	leaks.append({"kind": e.kind, "wave": wave_index, "hp_left": e.hp})
 	effects.append(_mk_effect(map.cell_to_world(Balance.GOAL_CELL), 70.0, 0.5, Color(1.0, 0.35, 0.3), "leak"))
 	if sfx.size() < 32:
 		sfx.append("leak")
 
 func _update_towers(dt: float) -> void:
+	_refresh_slow()
 	for t in towers:
 		if t.fire_flash > 0.0:
 			t.fire_flash -= dt
+		if t.kind == "tea":
+			continue                       # 茶摊只减速、不造成伤害
 		t.cooldown -= dt
 		if t.cooldown > 0.0:
 			continue
 		var target := _find_target(t)
 		if target == null:
 			continue
-		var rate := Balance.tower_stat(t.kind, t.level, "fire_rate")
-		t.cooldown = 1.0 / maxf(rate, 0.05)
+		t.cooldown = Balance.tower_stat(t.kind, t.level, "interval")
 		t.fire_flash = 0.12
 		t.aim = (target.pos - t.pos).angle()
 		_fire(t, target)
 
+## 每帧重算茶香覆盖：同一只怪只吃最强的那一档减速
+func _refresh_slow() -> void:
+	var tea_towers: Array = []
+	var ranges: Array = []
+	var rates: Array = []
+	for t in towers:
+		if t.kind == "tea":
+			tea_towers.append(t)
+			ranges.append(Balance.tower_stat("tea", t.level, "range"))
+			rates.append(Balance.tower_stat("tea", t.level, "slow_rate"))
+	for e in enemies:
+		if not e.alive:
+			continue
+		e.slow_sources.clear()
+		var best := 0.0
+		for i in tea_towers.size():
+			var t: Tower = tea_towers[i]
+			var rr: float = ranges[i]
+			if t.pos.distance_squared_to(e.pos) <= rr * rr:
+				e.slow_sources[t.id] = rates[i]
+				best = maxf(best, rates[i])
+		e.slow_factor = 1.0 - best
+
+func _enemy_by_id(id: int) -> Enemy:
+	for e in enemies:
+		if e.id == id:
+			return e
+	return null
+
+func _clear_lock(t: Tower) -> void:
+	if t.lock_id >= 0:
+		var e := _enemy_by_id(t.lock_id)
+		if e != null:
+			e.lacquer_marks.erase(t.id)
+	t.lock_id = -1
+	t.lacquer_hits = 0
+
+## 目标死亡 / 抵达终点：所有锁定它的漆铺清零
+func _drop_locks_on(e: Enemy) -> void:
+	for t in towers:
+		if t.kind == "lacquer" and t.lock_id == e.id:
+			t.lock_id = -1
+			t.lacquer_hits = 0
+	e.lacquer_marks.clear()
+
 func _find_target(t: Tower) -> Enemy:
-	var r2 := pow(Balance.tower_stat(t.kind, t.level, "range"), 2.0)
-	var best: Enemy = null
-	var best_progress := -1.0
+	var r := Balance.tower_stat(t.kind, t.level, "range")
+	var r2 := r * r
+	if t.kind == "lacquer":
+		# 已锁定：只要目标还活着且仍在射程内就继续打
+		if t.lock_id >= 0:
+			var locked := _enemy_by_id(t.lock_id)
+			if locked != null and locked.alive and t.pos.distance_squared_to(locked.pos) <= r2:
+				return locked
+			_clear_lock(t)
+		# 重新锁定射程内当前生命值最高的
+		var heaviest: Enemy = null
+		for e in enemies:
+			if not e.alive:
+				continue
+			if t.pos.distance_squared_to(e.pos) > r2:
+				continue
+			if heaviest == null or e.hp > heaviest.hp:
+				heaviest = e
+		if heaviest != null:
+			t.lock_id = heaviest.id
+			t.lacquer_hits = 0
+			heaviest.lacquer_marks.erase(t.id)
+		else:
+			t.lacquer_hits = 0
+		return heaviest
+	# 花灯：按"沿当前可走路线还剩多少步"挑，最接近鱼丸摊的先打
+	# 但会跳过已经被足够子弹锁定的目标，避免 8 座塔同时轰一只 30 血的馋鬼
+	var busy: Dictionary = {}
+	for b in bullets:
+		if b.alive and b.target != null and b.target.alive:
+			busy[b.target.id] = int(busy.get(b.target.id, 0)) + 1
+	var pick: Enemy = null
+	var best_left := 1.0e9
+	var fallback: Enemy = null
+	var fallback_left := 1.0e9
 	for e in enemies:
 		if not e.alive:
 			continue
 		if t.pos.distance_squared_to(e.pos) > r2:
 			continue
-		var prog := float(e.path_idx) + (1.0 - minf(1.0, t.pos.distance_to(e.pos) / 400.0))
-		# 用路径序号为主、距离为辅，瞄准最靠近主灯的馋妖
-		prog = float(e.path_idx) * 10.0 - e.pos.distance_to(t.pos) * 0.001
-		if prog > best_progress:
-			best_progress = prog
-			best = e
-	return best
+		var left: int = e.path.size() - 1 - maxi(e.path_idx, 0)
+		if float(left) < fallback_left:
+			fallback_left = float(left)
+			fallback = e
+		if int(busy.get(e.id, 0)) >= 2:
+			continue
+		if float(left) < best_left:
+			best_left = float(left)
+			pick = e
+	return pick if pick != null else fallback
 
 func _fire(t: Tower, target: Enemy) -> void:
+	if t.kind == "lacquer":
+		_lacquer_hit(t, target)
+		return
 	var b := Bullet.new()
 	b.pos = t.pos
 	b.target = target
 	b.last_pos = target.pos
+	b.owner_tower = t
 	b.speed = Balance.tower_stat(t.kind, t.level, "proj_speed")
 	b.damage = Balance.tower_stat(t.kind, t.level, "damage")
-	b.kind = Balance.TOWERS[t.kind]["kind"]
+	b.kind = "single"
 	b.color = Balance.TOWERS[t.kind]["color"]
-	if t.kind == "tea":
-		b.slow_factor = Balance.TOWERS[t.kind]["slow_factor"]
-		b.slow_duration = Balance.TOWERS[t.kind]["slow_duration"]
-	if t.kind == "lacquer":
-		b.splash_radius = Balance.TOWERS[t.kind]["splash_radius"]
-		b.splash_ratio = Balance.TOWERS[t.kind]["splash_ratio"]
 	bullets.append(b)
 	if sfx.size() < 48:
 		sfx.append("shot")
+
+## 漆铺一击：第 1/2 击留漆纹，第 3 击开花打出重击
+func _lacquer_hit(t: Tower, target: Enemy) -> void:
+	var idx: int = clampi(t.lacquer_hits, 0, 2)
+	var dmg := Balance.tower_hit("lacquer", t.level, idx)
+	t.lacquer_hits += 1
+	target.lacquer_marks[t.id] = t.lacquer_hits
+	t.total_damage += dmg
+	_damage(target, dmg)
+	effects.append(_mk_effect(target.pos, 18.0, 0.22, Color(0.95, 0.45, 0.35), "lacquer_stroke"))
+	if t.lacquer_hits >= 3:
+		effects.append(_mk_effect(target.pos, 46.0, 0.42, Color(1.0, 0.6, 0.42), "lacquer_bloom"))
+		target.lacquer_marks.erase(t.id)
+		t.lacquer_hits = 0
+		_push_sfx("boom")
+	else:
+		_push_sfx("hit")
 
 func _update_bullets(dt: float) -> void:
 	for b in bullets:
@@ -517,27 +627,12 @@ func _update_bullets(dt: float) -> void:
 			b.alive = false
 
 func _impact(b: Bullet) -> void:
-	var ev := "hit"
-	if b.kind == "splash":
-		ev = "boom"
-		# 范围伤害：先找命中点附近的敌人
-		for e in enemies:
-			if not e.alive:
-				continue
-			var d := b.pos.distance_to(e.pos)
-			if d <= b.splash_radius + e.radius:
-				var dmg := b.damage * (1.0 if d <= e.radius + 8.0 else b.splash_ratio)
-				_damage(e, dmg)
-		effects.append(_mk_effect(b.pos, b.splash_radius, 0.3, Color(1.0, 0.6, 0.35), "splash"))
-		_push_sfx(ev)
-		return
 	if b.target != null and b.target.alive:
 		_damage(b.target, b.damage)
-		if b.slow_duration > 0.0:
-			b.target.slow_factor = minf(b.target.slow_factor, b.slow_factor)
-			b.target.slow_timer = maxf(b.target.slow_timer, b.slow_duration)
+		if b.owner_tower != null and is_instance_valid(b.owner_tower):
+			b.owner_tower.total_damage += b.damage
 	effects.append(_mk_effect(b.pos, 16.0, 0.18, b.color, "hit"))
-	_push_sfx(ev)
+	_push_sfx("hit")
 
 func _push_sfx(n: String) -> void:
 	if sfx.size() < 48:
@@ -551,6 +646,7 @@ func _damage(e: Enemy, amount: float) -> void:
 	if e.hp <= 0.0:
 		e.alive = false
 		kills += 1
+		_drop_locks_on(e)
 		gold += e.reward
 		popups.append({"pos": e.pos + Vector2(0, -e.radius - 4.0), "text": "+%d" % e.reward, "t": 0.0})
 		effects.append(_mk_effect(e.pos, e.radius * 2.2, 0.32, Color(0.75, 0.85, 1.0), "pop"))

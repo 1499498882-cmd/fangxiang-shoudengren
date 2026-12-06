@@ -49,7 +49,7 @@ func run() -> void:
 	key(KEY_1)
 	await process_frame
 	ck(sim.tower_at(cell) != null, "按 1 成功建成花灯")
-	ck(sim.gold == g0 - int(Balance.TOWERS["lantern"]["cost"]), "金币精确扣减（%d → %d）" % [g0, sim.gold])
+	ck(sim.gold == g0 - int(Balance.TOWERS["lantern"]["costs"][0]), "金币精确扣减（%d → %d）" % [g0, sim.gold])
 	ck(main.ui.tower_panel.visible, "建造后自动打开塔面板")
 
 	# 3. 右键取消

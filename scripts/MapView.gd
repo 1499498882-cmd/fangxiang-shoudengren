@@ -53,6 +53,8 @@ const TILE := 56
 const SHOW_DECOR := false
 ## 城墙 / 栅栏
 const SHOW_WALLS := false
+## 这些行是"街巷封边"障碍，绘制时整排铺古厝屋顶（对应 MapData 里的封边矩形）
+const BUILDING_ROWS := [2, 3, 12, 13]
 const SHOW_FENCES := true
 ## 灯市装饰与灯光
 const SHOW_FESTIVAL := false
@@ -201,8 +203,8 @@ func _draw() -> void:
 		_draw_lights()
 	if SHOW_DECOR:
 		_draw_paving()
-		_draw_buildings()
 		_draw_decor()
+	_draw_buildings()
 	_draw_gates()
 	_draw_overlays()
 
@@ -407,6 +409,15 @@ func _draw_buildings() -> void:
 			if map.cell_at(cell) != MapData.WALL:
 				continue
 			var h := _hash(cell)
+			# 新增的"街巷封边"行：整排铺成连片的古厝屋顶，避免露出草坪横条
+			if y in BUILDING_ROWS and x >= 3 and x <= 27:
+				if x % 2 != 0:
+					continue
+				var btex: Texture2D = tex_buildings[h % tex_buildings.size()]
+				var bc := map.cell_to_world(cell)
+				var bsize := 122.0
+				draw_texture_rect(btex, Rect2(bc.x - bsize * 0.5, bc.y + 30 - bsize, bsize, bsize), false)
+				continue
 			var margin := x < 4 or x > 25
 			if margin:
 				# 外围屋群：每 4×3 格一栋，留出草坡

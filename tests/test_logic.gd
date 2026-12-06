@@ -37,7 +37,7 @@ func test_map() -> void:
 		var gate: Vector2i = Balance.GATES[g]
 		var p := m.find_path(gate, Balance.GOAL_CELL)
 		check(p.size() > 5, "%s 出生口能抵达主灯（路径 %d 格）" % [g, p.size()])
-	check(m.is_buildable(Vector2i(13, 3)), "主街格可建")
+	check(m.is_buildable(Vector2i(13, 6)), "主街格可建")
 	check(not m.is_buildable(Vector2i(0, 0)), "外围古厝不可建")
 	check(not m.is_buildable(Balance.GOAL_CELL), "主灯不可建")
 
@@ -78,7 +78,7 @@ func test_block_rejected() -> void:
 	var d := sim2.build_tower(Vector2i(29, 9), "lantern")
 	check(a["ok"] and b["ok"] and c2["ok"], "堵住主灯前三面入口成功（仍有其余通道）")
 	check(not d["ok"], "堵死最后一个入口被拒绝")
-	var lc: int = Balance.TOWERS["lantern"]["cost"]
+	var lc: int = Balance.TOWERS["lantern"]["costs"][0]
 	check(sim2.gold == 9999 - 3 * lc, "被拒绝那次不扣金币（剩 %d）" % sim2.gold)
 
 	# 敌人占格时不能建
@@ -94,8 +94,8 @@ func test_economy() -> void:
 	print("[经济]")
 	var sim := Sim.new(MapData.new(), 42)
 	var g0 := sim.gold
-	var r := sim.build_tower(Vector2i(13, 3), "lantern")
-	var lc: int = Balance.TOWERS["lantern"]["cost"]
+	var r := sim.build_tower(Vector2i(13, 6), "lantern")
+	var lc: int = Balance.TOWERS["lantern"]["costs"][0]
 	check(r["ok"], "建塔成功")
 	check(sim.gold == g0 - lc, "金币精确扣除 %d（%d → %d）" % [lc, g0, sim.gold])
 	var t = r["tower"]
@@ -109,8 +109,8 @@ func test_economy() -> void:
 	var sv := sim.sell_value(t)
 	sim.sell_tower(t)
 	check(sim.gold == g2 + sv, "卖出返还精确（%d → %d, +%d）" % [g2, sim.gold, sv])
-	check(sim.tower_at(Vector2i(13, 3)) == null, "卖出后格子释放")
-	check(not sim.map.is_blocked(Vector2i(13, 3)), "卖出后格子可通行")
+	check(sim.tower_at(Vector2i(13, 6)) == null, "卖出后格子释放")
+	check(not sim.map.is_blocked(Vector2i(13, 6)), "卖出后格子可通行")
 
 func test_full_run() -> void:
 	print("[完整跑图]")
@@ -121,7 +121,7 @@ func test_full_run() -> void:
 	var guard := 0
 	# 自动布防：主街两侧 + 广场，都是真实可建格
 	var build_spots := [
-		Vector2i(13, 3), Vector2i(15, 3), Vector2i(13, 8), Vector2i(15, 8),
+		Vector2i(13, 6), Vector2i(15, 3), Vector2i(13, 8), Vector2i(15, 8),
 		Vector2i(13, 13), Vector2i(15, 13),
 		Vector2i(7, 2), Vector2i(10, 2), Vector2i(19, 2), Vector2i(22, 2),
 		Vector2i(7, 8), Vector2i(10, 8), Vector2i(19, 8), Vector2i(22, 8),
@@ -135,7 +135,7 @@ func test_full_run() -> void:
 			for spot in build_spots:
 				if tried >= 2:
 					break
-				if sim.tower_at(spot) == null and sim.gold >= Balance.TOWERS["lacquer"]["cost"]:
+				if sim.tower_at(spot) == null and sim.gold >= Balance.TOWERS["lacquer"]["costs"][0]:
 					var res := sim.build_tower(spot, kinds_cycle[built % kinds_cycle.size()])
 					if res["ok"]:
 						built += 1

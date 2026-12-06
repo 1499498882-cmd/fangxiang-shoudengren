@@ -58,6 +58,12 @@ func build_layout() -> void:
 		Rect2i(21, 11, 1, 1),
 		Rect2i(10, 12, 3, 1),
 		Rect2i(0, 14, 4, 2), Rect2i(26, 14, 4, 2),
+		# 收窄三条街巷：封掉 y=2 / y=3 / y=12 / y=13 的远段，
+		# 让 left、right 门的怪只能就近汇入主街，不再沿着地图外沿整条绕过防线
+		Rect2i(4, 2, 17, 1),
+		Rect2i(5, 3, 21, 1),
+		Rect2i(1, 12, 25, 1),
+		Rect2i(4, 13, 22, 1),
 	]:
 		_fill_rect(r, WALL)
 

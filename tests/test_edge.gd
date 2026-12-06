@@ -30,16 +30,16 @@ func t_gold() -> void:
 	print("[金币为 0]")
 	var sim := Sim.new(MapData.new(), 1)
 	sim.gold = 0
-	var r := sim.build_tower(Vector2i(13, 3), "lantern")
+	var r := sim.build_tower(Vector2i(13, 6), "lantern")
 	ck(not r["ok"], "金币为 0 时建造被拒：" + str(r["reason"]))
 	ck(sim.gold == 0, "金币没有被扣成负数")
 	sim.gold = 1
-	r = sim.build_tower(Vector2i(13, 3), "lacquer")
+	r = sim.build_tower(Vector2i(13, 6), "lacquer")
 	ck(not r["ok"], "金币不足最贵的塔时被拒")
 	# 升级费用不足
 	sim.gold = 9999
-	sim.build_tower(Vector2i(13, 3), "lantern")
-	var t = sim.tower_at(Vector2i(13, 3))
+	sim.build_tower(Vector2i(13, 6), "lantern")
+	var t = sim.tower_at(Vector2i(13, 6))
 	sim.gold = 0
 	var u := sim.upgrade_tower(t)
 	ck(not u["ok"], "金币为 0 时升级被拒")
@@ -59,11 +59,11 @@ func t_repeat() -> void:
 	sim.gold = 9999
 	var ok := 0
 	for i in 20:
-		if sim.build_tower(Vector2i(13, 3), "lantern")["ok"]:
+		if sim.build_tower(Vector2i(13, 6), "lantern")["ok"]:
 			ok += 1
 	ck(ok == 1, "同一格连续建造 20 次只成功 1 次（实际 %d）" % ok)
 	# 连续升级超过上限
-	var t = sim.tower_at(Vector2i(13, 3))
+	var t = sim.tower_at(Vector2i(13, 6))
 	for i in 20:
 		sim.upgrade_tower(t)
 	ck(t.level == Balance.MAX_LEVEL, "连续升级 20 次封顶在 %d 级" % Balance.MAX_LEVEL)

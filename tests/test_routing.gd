@@ -132,7 +132,7 @@ func test_recheck_on_fire() -> void:
 	e.max_hp = 100000.0
 	for i in 90:
 		sim.step(1.0 / 60.0)
-	check(sim.build_tower(Vector2i(13, 3), "lantern")["ok"], "路边建塔（通行变化，强制重算一次）")
+	check(sim.build_tower(Vector2i(13, 7), "lantern")["ok"], "路边建塔（通行变化，强制重算一次）")
 	var ver_before: int = int(sim.router.stats["recheck"])
 	check(sim.upgrade_tower(sim.towers[0])["ok"], "升级塔（只改火力）")
 	for i in 120:
@@ -218,7 +218,7 @@ func test_block_and_reroute() -> void:
 		if not res["ok"]:
 			sealed = true
 	check(sealed, "把场上雾团围死被拒绝")
-	check(gold3 == 9999 - Balance.TOWERS["lantern"]["cost"] * 3, "被拒绝那次不扣金币（剩 %d）" % gold3)
+	check(gold3 == 9999 - Balance.TOWERS["lantern"]["costs"][0] * 3, "被拒绝那次不扣金币（剩 %d）" % gold3)
 
 # ---------------------------------------------------------
 # ④ 建造 / 售卖 / 后期波次压力
@@ -257,7 +257,7 @@ func test_stress() -> void:
 			for spot in spots:
 				if sim.tower_at(spot) == null:
 					var kind: String = kinds[built % kinds.size()]
-					if sim.gold >= Balance.TOWERS[kind]["cost"]:
+					if sim.gold >= Balance.TOWERS[kind]["costs"][0]:
 						if sim.build_tower(spot, kind)["ok"]:
 							built += 1
 			if sim.towers.size() > 0 and last_up_wave != sim.wave_index:

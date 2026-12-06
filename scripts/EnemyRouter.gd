@@ -18,7 +18,7 @@ const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0)]
 ## 评分里的火力权重：普通怪优先近路，快怪明显避火力，胖怪只看步数
 const FIRE_WEIGHT := {"mist": 0.0, "fast_mist": 0.75, "thick_mist": 0.0}
 ## 允许比真实最短路多走的格数上限
-const SLACK := {"mist": 2, "fast_mist": 4, "thick_mist": 0}
+const SLACK := {"mist": 2, "fast_mist": 2, "thick_mist": 0}
 ## 普通怪出生侧偏好的权重（只作用于平均 side_badness，0~1）
 const SIDE_TERM := 2.5
 ## 路径缓存上限，防止长局无限增长
