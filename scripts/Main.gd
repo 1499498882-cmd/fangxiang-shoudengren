@@ -235,9 +235,9 @@ func _shot_mode() -> void:
 	await get_tree().create_timer(0.2).timeout
 
 	var specs := [
-		[Vector2i(13, 3), "lantern"], [Vector2i(15, 4), "tea"],
-		[Vector2i(13, 8), "lantern"], [Vector2i(15, 9), "lacquer"],
-		[Vector2i(7, 2), "tea"], [Vector2i(22, 2), "lantern"],
+		[Vector2i(9, 6), "lantern"], [Vector2i(12, 6), "tea"],
+		[Vector2i(13, 6), "lacquer"], [Vector2i(16, 6), "lantern"],
+		[Vector2i(20, 6), "lacquer"],
 	]
 	sim.gold = 2000
 	for spec in specs:
@@ -262,7 +262,13 @@ func _shot_mode() -> void:
 	print("[SHOT] saved ", dir0 + "/shot_gate_tip.png")
 	map_view.force_tip_gate = ""
 	sim.start_wave()
-	await get_tree().create_timer(7.0).timeout
+	# 轮询直到画面里真的有子弹/敌人在塔的覆盖区，最多等 22 秒
+	var waited := 0.0
+	while waited < 22.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+		if not sim.bullets.is_empty() and sim.enemies.size() > 0:
+			break
 	await RenderingServer.frame_post_draw
 	var dir := ProjectSettings.globalize_path("res://shots")
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -285,6 +291,7 @@ func _shot_mode() -> void:
 	if towers.size() > 0:
 		selected_tower = towers[0]
 		map_view.selected_tower = selected_tower
+		entity_view.selected_tower = selected_tower
 		map_view.queue_redraw()
 		ui.show_tower_panel(selected_tower, selected_tower.pos)
 		await get_tree().create_timer(0.3).timeout
@@ -292,6 +299,22 @@ func _shot_mode() -> void:
 		img = get_viewport().get_texture().get_image()
 		img.save_png(dir + "/shot_tower.png")
 		print("[SHOT] saved ", dir + "/shot_tower.png")
+
+	# 茶圈特写：选中茶摊，显示实际范围圈
+	for t in sim.towers:
+		if t.kind == "tea":
+			selected_tower = t
+			map_view.selected_tower = t
+			entity_view.selected_tower = t
+			map_view.queue_redraw()
+			entity_view.queue_redraw()
+			ui.show_tower_panel(t, t.pos)
+			await get_tree().create_timer(0.4).timeout
+			await RenderingServer.frame_post_draw
+			img = get_viewport().get_texture().get_image()
+			img.save_png(dir + "/shot_tea_ring.png")
+			print("[SHOT] saved ", dir + "/shot_tea_ring.png")
+			break
 
 	# 结算面板
 	ui.hide_tower_panel()
@@ -332,6 +355,10 @@ func _new_game() -> void:
 	real_time = 0.0
 	result_shown = false
 	selected_tower = null
+	if map_view != null:
+		map_view.selected_tower = null
+	if entity_view != null:
+		entity_view.selected_tower = null
 	selected_cell = Vector2i(-99, -99)
 	map_view.set_process(true)
 	entity_view.set_process(true)
@@ -622,6 +649,7 @@ func _handle_left_click(wp: Vector2) -> void:
 		selected_tower = t
 		selected_cell = cell
 		map_view.selected_tower = t
+		entity_view.selected_tower = t
 		map_view.queue_redraw()
 		ui.show_tower_panel(t, map.cell_to_world(cell))
 		return
@@ -630,6 +658,7 @@ func _handle_left_click(wp: Vector2) -> void:
 		selected_tower = null
 		selected_cell = cell
 		map_view.selected_tower = null
+		entity_view.selected_tower = null
 		map_view.queue_redraw()
 		ui.show_build_menu(cell, map.cell_to_world(cell), sim.gold)
 		return
@@ -641,6 +670,7 @@ func _close_all() -> void:
 	selected_tower = null
 	selected_cell = Vector2i(-99, -99)
 	map_view.selected_tower = null
+	entity_view.selected_tower = null
 	map_view.preview_range = 0.0
 	map_view.queue_redraw()
 
@@ -676,6 +706,7 @@ func _try_build(cell: Vector2i, kind: String) -> void:
 		selected_tower = t
 		selected_cell = cell
 		map_view.selected_tower = t
+		entity_view.selected_tower = t
 		map_view.queue_redraw()
 		ui.show_tower_panel(t, map.cell_to_world(cell))
 	ui.set_selection_text("")
@@ -702,6 +733,7 @@ func _on_sell() -> void:
 	selected_tower = null
 	selected_cell = Vector2i(-99, -99)
 	map_view.selected_tower = null
+	entity_view.selected_tower = null
 	map_view.queue_redraw()
 	ui.hide_tower_panel()
 	ui.show_toast("已卖出，格子已释放，馋妖重新寻路")

@@ -10,6 +10,10 @@ var _t := 0.0
 var tex_enemy: Dictionary = {}
 var tex_tower: Dictionary = {}
 var tex_goal: Texture2D
+## 战斗特效素材（来自 tower_fx 包）：名称 → {tex, frames, fps, fw, fh}
+var tex_fx: Dictionary = {}
+## 当前选中的塔（用来画茶圈范围）
+var selected_tower = null
 
 const FRAME := 64.0
 const ENEMY_DRAW := 90.0
@@ -25,11 +29,56 @@ func setup(s: Sim, f: Font) -> void:
 		"thick_mist": load("res://assets/art2/enemies/boar_walk.png"),
 	}
 	tex_tower = {
-		"lantern": load("res://assets/art2/stalls/lantern.png"),
-		"tea": load("res://assets/art2/stalls/jasmine.png"),
-		"lacquer": load("res://assets/art2/stalls/lacquer.png"),
+		"lantern": load("res://tower_fx/tower_lantern.png"),
+		"tea": load("res://tower_fx/tower_jasmine.png"),
+		"lacquer": load("res://tower_fx/tower_lacquer.png"),
 	}
 	tex_goal = load("res://assets/art2/stalls/fishball.png")
+	# 单行横排的动画图：记录单帧尺寸、帧数、播放帧率
+	tex_fx = {
+		"tea_ring": {"tex": load("res://tower_fx/tea_ring.png"), "frames": 12, "fps": 8.0, "fw": 200, "fh": 200},
+		"tea_source": {"tex": load("res://tower_fx/tea_source.png"), "frames": 12, "fps": 8.0, "fw": 48, "fh": 48},
+		"tea_slow": {"tex": load("res://tower_fx/tea_slow.png"), "frames": 12, "fps": 8.0, "fw": 38, "fh": 22},
+		"lacquer_one": {"tex": load("res://tower_fx/lacquer_one.png"), "frames": 1, "fps": 1.0, "fw": 32, "fh": 28},
+		"lacquer_two": {"tex": load("res://tower_fx/lacquer_two.png"), "frames": 1, "fps": 1.0, "fw": 32, "fh": 28},
+		"lacquer_bloom": {"tex": load("res://tower_fx/lacquer_bloom.png"), "frames": 8, "fps": 16.0, "fw": 48, "fh": 48},
+		"lacquer_stroke": {"tex": load("res://tower_fx/lacquer_stroke.png"), "frames": 4, "fps": 20.0, "fw": 36, "fh": 30},
+		"lantern_bolt": {"tex": load("res://tower_fx/lantern_bolt.png"), "frames": 4, "fps": 12.0, "fw": 24, "fh": 18},
+		"lantern_hit": {"tex": load("res://tower_fx/lantern_hit.png"), "frames": 6, "fps": 18.0, "fw": 32, "fh": 32},
+	}
+
+## 画单行动画图的一帧。loop=false 时播完停在最后一帧。
+func _fx(name: String, center: Vector2, t: float, loop: bool, scale: float = 1.0,
+		modulate: Color = Color.WHITE, rot: float = 0.0, dur: float = -1.0) -> void:
+	var d: Dictionary = tex_fx.get(name, {})
+	if d.is_empty():
+		return
+	var tex: Texture2D = d["tex"]
+	if tex == null:
+		return
+	var frames: int = d["frames"]
+	var fw: int = d["fw"]
+	var fh: int = d["fh"]
+	var fps: float = d["fps"]
+	# 一次性动画可以用外层给的 dur 反推帧率，保证与效果生命周期对齐
+	var rate := fps
+	if not loop and dur > 0.0 and frames > 1:
+		rate = float(frames) / dur
+	var idx := int(t * rate)
+	if loop:
+		idx = idx % frames
+	else:
+		idx = mini(idx, frames - 1)
+	var src := Rect2(idx * fw, 0, fw, fh)
+	var w: float = fw * scale
+	var h: float = fh * scale
+	var dst := Rect2(-w * 0.5, -h * 0.5, w, h)
+	if absf(rot) > 0.0001:
+		draw_set_transform(center, rot, Vector2.ONE)
+		draw_texture_rect_region(tex, dst, src, modulate)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_texture_rect_region(tex, Rect2(center + dst.position, Vector2(w, h)), src, modulate)
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -39,6 +88,8 @@ func _draw() -> void:
 	if sim == null:
 		return
 	_draw_goal()
+	# 茶圈画在地砖之上、摊位与怪物之下
+	_draw_tea_ring()
 	for t in sim.towers:
 		_draw_tower(t)
 	for e in sim.enemies:
@@ -105,6 +156,17 @@ func _ball_pos(i: int, total: int) -> Vector2:
 	return Vector2(cos(a2) * 0.155, sin(a2) * 0.155 * y_scale)
 
 # ---------------- 摊位塔 ----------------
+## 选中茶摊时，在摊位中心显示实际范围圈。tea_ring 外圈设计半径 96px，
+## 因此缩放比 = 实际范围像素 ÷ 96。
+func _draw_tea_ring() -> void:
+	if selected_tower == null or not (selected_tower in sim.towers):
+		return
+	if selected_tower.kind != "tea":
+		return
+	var r: float = Balance.tower_stat("tea", selected_tower.level, "range")
+	var scale: float = r / 96.0
+	_fx("tea_ring", selected_tower.pos, _t, true, scale, Color(1, 1, 1, 0.85))
+
 func _draw_tower(t) -> void:
 	var c: Vector2 = t.pos
 	draw_circle(c + Vector2(0, 16), 18.0, Color(0, 0, 0, 0.28))
@@ -116,6 +178,10 @@ func _draw_tower(t) -> void:
 		var s := "★".repeat(t.level - 1)
 		draw_string(font, c + Vector2(-18, 26), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
 			Color(1.0, 0.86, 0.42))
+	# 茶摊：壶嘴上方循环飘出茶叶（素材本身很小，放大才看得清）
+	if t.kind == "tea":
+		_fx("tea_source", c + Vector2(4, -36), _t + float(t.id) * 0.7, true, 2.2,
+			Color(1, 1, 1, 0.95))
 	if t.fire_flash > 0.0:
 		draw_circle(c + Vector2(cos(t.aim), sin(t.aim)) * 20.0, 5.0 + t.fire_flash * 22.0,
 			Color(1.0, 0.92, 0.70, t.fire_flash * 2.0))
@@ -148,8 +214,17 @@ func _draw_enemy(e) -> void:
 	else:
 		draw_texture_rect_region(sheet, r, region, mod)
 	if e.slow_timer > 0.0:
-		draw_arc(e.pos + Vector2(0, e.radius * 0.9), e.radius * 1.05, 0, TAU, 18,
-			Color(0.55, 0.95, 0.82, 0.55), 2.4)
+		# 受减速：脚底挂循环茶叶标记（素材小，放大到约 1.4 倍）
+		_fx("tea_slow", e.pos + Vector2(0, e.radius * 0.92), _t + float(e.id) * 0.37, true, 1.4,
+			Color(1, 1, 1, 0.95))
+	# 漆纹：按该怪身上最高层数，在头顶显示一道或两道朱漆
+	var marks: int = 0
+	for k in e.lacquer_marks:
+		marks = maxi(marks, int(e.lacquer_marks[k]))
+	if marks >= 2:
+		_fx("lacquer_two", c + Vector2(0, -e.radius - 34.0), 0.0, false, 1.0)
+	elif marks == 1:
+		_fx("lacquer_one", c + Vector2(0, -e.radius - 34.0), 0.0, false, 1.0)
 	var p := clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0)
 	if p < 0.999:
 		var w: float = e.radius * 2.0
@@ -164,6 +239,10 @@ func _draw_bullet(b) -> void:
 	var c: Vector2 = b.pos
 	var disc := Textures.disc()
 	match b.kind:
+		"single":
+			# 灯火：原图朝右，按飞行方向旋转，循环播放
+			var dir: Vector2 = (b.last_pos - b.pos).normalized()
+			_fx("lantern_bolt", c, _t + float(b.damage), true, 1.0, Color.WHITE, dir.angle())
 		"slow":
 			draw_texture_rect(disc, Rect2(c - Vector2(10, 10), Vector2(20, 20)), false,
 				Color(b.color.r, b.color.g, b.color.b, 0.28))
@@ -188,6 +267,17 @@ func _draw_effect(fx) -> void:
 	var k: float = clampf(fx.t / fx.dur, 0.0, 1.0)
 	var a: float = (1.0 - k) * 0.85
 	match fx.kind:
+		"hit":
+			# 灯火命中：播一次闪光
+			_fx("lantern_hit", fx.pos, fx.t, false, 1.0, Color(1, 1, 1, 1.0 - k * 0.4), 0.0, fx.dur)
+		"lacquer_stroke":
+			# 笔锋掠过
+			_fx("lacquer_stroke", fx.pos + Vector2(0, -18), fx.t, false, 1.0,
+				Color(1, 1, 1, 1.0 - k * 0.3), 0.0, fx.dur)
+		"lacquer_bloom":
+			# 第三击漆花绽放
+			_fx("lacquer_bloom", fx.pos + Vector2(0, -18), fx.t, false, 1.0,
+				Color(1, 1, 1, 1.0 - k * 0.25), 0.0, fx.dur)
 		"splash":
 			draw_circle(fx.pos, fx.radius * (0.5 + k * 0.7), Color(fx.color.r, fx.color.g, fx.color.b, a * 0.28))
 			draw_arc(fx.pos, fx.radius * (0.5 + k * 0.7), 0, TAU, 28,

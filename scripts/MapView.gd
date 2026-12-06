@@ -588,9 +588,11 @@ func _draw_gate_tip(gate: String, mouse: Vector2) -> void:
 
 func _draw_overlays() -> void:
 	if selected_tower != null and selected_tower in sim.towers:
-		var r := Balance.tower_stat(selected_tower.kind, selected_tower.level, "range")
-		draw_circle(selected_tower.pos, r, Color(0.55, 0.80, 1.0, 0.07))
-		draw_arc(selected_tower.pos, r, 0, TAU, 64, Color(0.65, 0.88, 1.0, 0.6), 2.0)
+		# 茶摊的范围圈由 EntityView 用 tea_ring 素材绘制，这里不再重复画程序圆
+		if selected_tower.kind != "tea":
+			var r: float = Balance.tower_stat(selected_tower.kind, selected_tower.level, "range")
+			draw_circle(selected_tower.pos, r, Color(0.55, 0.80, 1.0, 0.07))
+			draw_arc(selected_tower.pos, r, 0, TAU, 64, Color(0.65, 0.88, 1.0, 0.6), 2.0)
 		draw_rect(map.cell_rect(selected_tower.cell), Color(0.65, 0.88, 1.0, 0.9), false, 2.0)
 	if hover_active and map.in_bounds(hover_cell):
 		var r := map.cell_rect(hover_cell)
