@@ -17,8 +17,7 @@ class Enemy:
 	var path: Array = []
 	var path_idx: int = 0
 	var cell: Vector2i = Vector2i.ZERO
-	var slow_timer: float = 0.0
-	var slow_factor: float = 1.0
+	var slow_factor: float = 1.0   # 1.0 = 未被减速；茶圈内由 _refresh_slow 写入
 	var alive: bool = true
 	var flash: float = 0.0
 	var wobble: float = 0.0

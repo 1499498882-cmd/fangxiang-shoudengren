@@ -67,6 +67,8 @@ func _ready() -> void:
 		_shot_mode()
 	if "--stress" in OS.get_cmdline_user_args():
 		_stress_mode()
+	if "--perf" in OS.get_cmdline_user_args():
+		_perf_mode()
 	if "--demo-a" in OS.get_cmdline_user_args():
 		_setup_demo(0)
 	elif "--demo-b" in OS.get_cmdline_user_args():
@@ -183,6 +185,47 @@ func _spawn_stress_batch(sim_ref: Sim, paths: Array, rng: RandomNumberGenerator,
 		e.path_idx = 0
 
 # 调试用：自动布防、开波、截图，便于检查画面
+func _perf_mode() -> void:
+	## 离屏压测：建满塔 + 多座茶摊，跑第 8 波（70 只），每 3 秒采一次 FPS
+	ui.hide_menu()
+	await get_tree().create_timer(0.4).timeout
+	var specs := [
+		[Vector2i(6, 6), "lantern"], [Vector2i(8, 8), "lantern"], [Vector2i(10, 6), "lantern"],
+		[Vector2i(12, 8), "lantern"], [Vector2i(14, 7), "lantern"], [Vector2i(16, 6), "lantern"],
+		[Vector2i(18, 8), "lantern"], [Vector2i(20, 6), "lantern"], [Vector2i(22, 8), "lantern"],
+		[Vector2i(24, 6), "lantern"], [Vector2i(26, 8), "lantern"],
+		[Vector2i(9, 7), "tea"], [Vector2i(13, 7), "tea"], [Vector2i(17, 7), "tea"],
+		[Vector2i(21, 7), "tea"],
+	]
+	sim.gold = 99999
+	for spec in specs:
+		sim.build_tower(spec[0], spec[1])
+	for t in sim.towers:
+		sim.upgrade_tower(t)
+		sim.upgrade_tower(t)
+	sim.gold = 500
+	print("[PERF] 塔 %d 座（含 %d 座茶摊）" % [
+		sim.towers.size(), sim.towers.filter(func(t): return t.kind == "tea").size()])
+	sim.wave_index = 7
+	sim.state = Sim.State.PREP
+	sim.spawn_queue.clear()
+	sim.pending_queue.clear()
+	sim.start_wave()
+	paused = false
+	var slowest := 999.0
+	for round in 14:
+		await get_tree().create_timer(3.0).timeout
+		slowest = minf(slowest, fps_smooth)
+		var slowed := 0
+		for e in sim.enemies:
+			if e.alive and e.slow_factor < 0.999:
+				slowed += 1
+		print("[PERF] t=%.0fs 敌人=%d(减速 %d) 子弹=%d FX=%d FPS=%.1f" % [
+			sim.wave_clock, sim.enemies.size(), slowed, sim.bullets.size(),
+			sim.effects.size(), fps_smooth])
+	print("[PERF] 最低 FPS = %.1f" % slowest)
+	get_tree().quit()
+
 func _shot_mode() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
@@ -262,12 +305,18 @@ func _shot_mode() -> void:
 	print("[SHOT] saved ", dir0 + "/shot_gate_tip.png")
 	map_view.force_tip_gate = ""
 	sim.start_wave()
-	# 轮询直到画面里真的有子弹/敌人在塔的覆盖区，最多等 22 秒
+	# 等到真的有怪踩进茶圈被减速的那一刻，才能截到浅蓝标记和减速效果
 	var waited := 0.0
-	while waited < 22.0:
-		await get_tree().create_timer(0.25).timeout
-		waited += 0.25
-		if not sim.bullets.is_empty() and sim.enemies.size() > 0:
+	while waited < 30.0:
+		await get_tree().create_timer(0.2).timeout
+		waited += 0.2
+		var slowed := false
+		for e in sim.enemies:
+			if e.alive and e.slow_factor < 0.999:
+				slowed = true
+				break
+		if slowed:
+			paused = true      # 冻住这一帧，避免截图前那只怪刚好被打死
 			break
 	await RenderingServer.frame_post_draw
 	var dir := ProjectSettings.globalize_path("res://shots")
@@ -275,6 +324,7 @@ func _shot_mode() -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(dir + "/shot_wave.png")
 	print("[SHOT] saved ", dir + "/shot_wave.png", " size=", img.get_size())
+	paused = false     # 战斗截图拍完，恢复推进
 
 	# 建造菜单
 	selected_cell = Vector2i(13, 7)
@@ -345,6 +395,7 @@ func _shot_mode() -> void:
 	img = get_viewport().get_texture().get_image()
 	img.save_png(dir + "/shot_result.png")
 	print("[SHOT] saved ", dir + "/shot_result.png")
+
 	get_tree().quit()
 
 func _new_game() -> void:
@@ -756,7 +807,8 @@ func preview_range_for(kind: String) -> void:
 	if not map.in_bounds(cell):
 		return
 	map_view.preview_pos = map.cell_to_world(cell)
-	map_view.preview_range = float(Balance.TOWERS[kind]["range"])
+	# 配置里是 range_cells 数组（按等级），这里取 1 级的实际像素射程
+	map_view.preview_range = Balance.tower_stat(kind, 1, "range")
 	map_view.queue_redraw()
 
 func clear_preview_range() -> void:

@@ -156,16 +156,19 @@ func _ball_pos(i: int, total: int) -> Vector2:
 	return Vector2(cos(a2) * 0.155, sin(a2) * 0.155 * y_scale)
 
 # ---------------- 摊位塔 ----------------
-## 选中茶摊时，在摊位中心显示实际范围圈。tea_ring 外圈设计半径 96px，
-## 因此缩放比 = 实际范围像素 ÷ 96。
+## 茶圈常驻显示：只要茶摊还在，就一直看得到它罩住多大范围；
+## 选中的那座加亮。圈内被减速的怪脚底会挂茶叶（见 _draw_enemy）。
+## tea_ring 素材外圈设计半径 96px，所以缩放比 = 实际范围像素 ÷ 96。
 func _draw_tea_ring() -> void:
-	if selected_tower == null or not (selected_tower in sim.towers):
-		return
-	if selected_tower.kind != "tea":
-		return
-	var r: float = Balance.tower_stat("tea", selected_tower.level, "range")
-	var scale: float = r / 96.0
-	_fx("tea_ring", selected_tower.pos, _t, true, scale, Color(1, 1, 1, 0.85))
+	for t in sim.towers:
+		if t.kind != "tea":
+			continue
+		var r: float = Balance.tower_stat("tea", t.level, "range")
+		var sc: float = r / 96.0
+		var is_sel: bool = (t == selected_tower)
+		var alpha: float = 0.78 if is_sel else 0.42
+		# 相位按塔 id 错开，几座茶摊同时在场时不会整齐地一起转
+		_fx("tea_ring", t.pos, _t + float(t.id) * 0.37, true, sc, Color(1, 1, 1, alpha))
 
 func _draw_tower(t) -> void:
 	var c: Vector2 = t.pos
@@ -191,6 +194,12 @@ func _draw_enemy(e) -> void:
 	var sheet: Texture2D = tex_enemy.get(e.kind, null)
 	if sheet == null:
 		return
+	# 被减速：脚底铺一层浅蓝光晕（用预渲染贴图，避免 draw_circle 逐只三角化）
+	if e.slow_factor < 0.999 and e.flash <= 0.0:
+		var glow: float = e.radius * 1.9
+		draw_texture_rect(Textures.blob(),
+			Rect2(e.pos + Vector2(0, e.radius * 0.35) - Vector2(glow, glow) * 0.5, Vector2(glow, glow)),
+			false, Color(0.40, 0.76, 1.0, 0.52))
 	var fps := 7.0
 	match e.kind:
 		"fast_mist": fps = 11.0
@@ -203,8 +212,9 @@ func _draw_enemy(e) -> void:
 	var mod := Color.WHITE
 	if e.flash > 0.0:
 		mod = Color(1.0 + e.flash * 4.0, 1.0 + e.flash * 4.0, 1.0 + e.flash * 4.0, 1.0)
-	elif e.slow_timer > 0.0:
-		mod = Color(0.72, 1.0, 0.96)
+	elif e.slow_factor < 0.999:
+		# 被减速：整体染成浅蓝，和"只是走过去了"明显区分
+		mod = Color(0.52, 0.82, 1.0)
 	# 按移动方向翻转（素材原朝向为右）
 	if e.facing < 0:
 		draw_set_transform(c, 0.0, Vector2(-1, 1))
@@ -213,10 +223,8 @@ func _draw_enemy(e) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_texture_rect_region(sheet, r, region, mod)
-	if e.slow_timer > 0.0:
-		# 受减速：脚底挂循环茶叶标记（素材小，放大到约 1.4 倍）
-		_fx("tea_slow", e.pos + Vector2(0, e.radius * 0.92), _t + float(e.id) * 0.37, true, 1.4,
-			Color(1, 1, 1, 0.95))
+	if e.slow_factor < 0.999:
+		pass  # 减速光晕统一在函数开头绘制（sprite 之下），这里不重复画
 	# 漆纹：按该怪身上最高层数，在头顶显示一道或两道朱漆
 	var marks: int = 0
 	for k in e.lacquer_marks:
