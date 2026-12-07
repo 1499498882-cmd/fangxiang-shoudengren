@@ -17,10 +17,19 @@ const GATE := "S"
 const GOAL := "G"
 const DECOR := "T"
 
+## 只对「寻路」封闭的行。这些行在地图上仍是石砖（照常显示、玩家照样能建塔），
+## 但怪物不会走进去。用来逼左右两条坊巷的怪就近折进中央主街，
+## 而不是沿着 y=3 / y=13 一路横穿到地图最右端再从背后摸到鱼丸摊。
+## 门格和 (0,12) 例外——right 门在 (0,13)，必须留一格通路让它折进来。
+const NO_WALK_ROWS := [2, 3, 12, 13]
+const NO_WALK_EXCEPT := [Vector2i(0, 3), Vector2i(0, 12), Vector2i(0, 13)]
+
 var cols: int = Balance.COLS
 var rows: int = Balance.ROWS
 var cells: Array = []          # Array[String]，每格字符
 var astar: AStarGrid2D
+## 被塔占住的格子（与寻路封锁无关：禁行行不在这里）
+var tower_cells: Dictionary = {}
 
 func _init() -> void:
 	build_layout()
@@ -36,6 +45,8 @@ func _init() -> void:
 			var c: String = cells[y][x]
 			# 主灯格保持可通行（终点必须是可达的寻路目标），但它不可建造
 			if c == WALL or c == DECOR:
+				astar.set_point_solid(Vector2i(x, y), true)
+			elif y in NO_WALK_ROWS and c != GATE and not (Vector2i(x, y) in NO_WALK_EXCEPT):
 				astar.set_point_solid(Vector2i(x, y), true)
 
 # ---------------- 地图布局 ----------------
@@ -58,12 +69,6 @@ func build_layout() -> void:
 		Rect2i(21, 11, 1, 1),
 		Rect2i(10, 12, 3, 1),
 		Rect2i(0, 14, 4, 2), Rect2i(26, 14, 4, 2),
-		# 收窄三条街巷：封掉 y=2 / y=3 / y=12 / y=13 的远段，
-		# 让 left、right 门的怪只能就近汇入主街，不再沿着地图外沿整条绕过防线
-		Rect2i(4, 2, 17, 1),
-		Rect2i(5, 3, 21, 1),
-		Rect2i(1, 12, 25, 1),
-		Rect2i(4, 13, 22, 1),
 	]:
 		_fill_rect(r, WALL)
 
@@ -113,10 +118,20 @@ func cell_rect(p: Vector2i) -> Rect2:
 
 # ---------------- 障碍与寻路 ----------------
 func set_blocked(p: Vector2i, blocked: bool) -> void:
-	astar.set_point_solid(p, blocked)
+	if blocked:
+		tower_cells[p] = true
+		astar.set_point_solid(p, true)
+	else:
+		tower_cells.erase(p)
+		# 撤掉塔之后要恢复这一格的路网状态：禁行行 / 古厝仍然不许寻路通过
+		var keep_solid: bool = cell_at(p) == WALL or cell_at(p) == DECOR \
+			or (p.y in NO_WALK_ROWS and cell_at(p) != GATE and not (p in NO_WALK_EXCEPT))
+		astar.set_point_solid(p, keep_solid)
 
+## 这一格是否被塔占着。注意与寻路封锁区分：
+## y=2/3/12/13 这些行对寻路封闭，但仍然可以建塔。
 func is_blocked(p: Vector2i) -> bool:
-	return astar.is_point_solid(p)
+	return tower_cells.has(p)
 
 ## 从 from 到目标格的一次寻路；返回格子数组（含起点与终点）
 func find_path(from: Vector2i, to: Vector2i = Balance.GOAL_CELL) -> Array:

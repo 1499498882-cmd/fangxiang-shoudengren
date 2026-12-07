@@ -71,7 +71,8 @@ func invalidate_fire() -> void:
 func _walkable(p: Vector2i) -> bool:
 	if not map.in_bounds(p):
 		return false
-	return not map.is_blocked(p)
+	# 走的是路网状态（含 NO_WALK_ROWS 禁行带），不是"是否被塔占着"
+	return not map.astar.is_point_solid(p)
 
 ## 一格被几座塔覆盖（格中心到塔心的距离 <= 塔射程）
 func fire_at(cell: Vector2i) -> int:
@@ -90,7 +91,7 @@ func _rebuild_fire() -> void:
 	for y in map.rows:
 		for x in map.cols:
 			var p := Vector2i(x, y)
-			if map.is_blocked(p):
+			if map.astar.is_point_solid(p):
 				continue
 			var w: Vector2 = map.cell_to_world(p)
 			var n := 0
