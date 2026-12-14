@@ -221,12 +221,25 @@ func _uicheck_mode() -> void:
 			print("[UICHECK] 截图 shots/uicheck_round%d_build.png" % (round + 1))
 			ui.hide_build_menu()
 		var gold_ok: bool = sim.gold == Balance.START_GOLD - 55
-		var ok: bool = opening_shown and opening_gone and built and keys_ignored and gold_ok
+		# 暂停期间按键同样必须无效
+		_on_pause_requested()
+		await get_tree().create_timer(0.12).timeout
+		var g_pause: int = sim.gold
+		var w_pause: int = sim.wave_index
+		var t_pause: int = sim.towers.size()
+		_handle_key(_fake_key(KEY_SPACE))
+		_handle_key(_fake_key(KEY_2))
+		_handle_key(_fake_key(KEY_U))
+		_handle_key(_fake_key(KEY_X))
+		var pause_ok: bool = paused and sim.gold == g_pause and sim.wave_index == w_pause 			and sim.towers.size() == t_pause
+		_on_resume_requested()
+		await get_tree().create_timer(0.1).timeout
+		var ok: bool = opening_shown and opening_gone and built and keys_ignored and gold_ok and pause_ok
 		if not ok:
 			all_ok = false
-		print("[UICHECK] 第%d次 开场可见=%s 收起干净=%s 按键无效=%s 可建造=%s 金币=%d(期望 %d)" % [
+		print("[UICHECK] 第%d次 开场可见=%s 收起干净=%s 开场按键无效=%s 暂停按键无效=%s 可建造=%s 金币=%d" % [
 			round + 1, str(opening_shown), str(opening_gone), str(keys_ignored),
-			str(built), sim.gold, Balance.START_GOLD - 55])
+			str(pause_ok), str(built), sim.gold])
 		_new_game()
 		await get_tree().create_timer(0.25).timeout
 	print("[UICHECK] 三次循环 %s" % ("全部通过 ✓" if all_ok else "存在失败 ✗"))
