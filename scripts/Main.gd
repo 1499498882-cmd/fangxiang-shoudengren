@@ -242,6 +242,33 @@ func _uicheck_mode() -> void:
 			str(pause_ok), str(built), sim.gold])
 		_new_game()
 		await get_tree().create_timer(0.25).timeout
+	# 结局场景：胜利回主页 / 失败重玩 / 暂停中重新开始
+	var stats := {"time": 12.0, "lives": 5, "kills": 9, "built": 3}
+	var scene_ok := true
+	# 1) 胜利 → 回主页
+	sim.state = Sim.State.VICTORY
+	ui.show_victory(stats)
+	await get_tree().create_timer(0.35).timeout
+	_on_home()
+	await get_tree().create_timer(0.35).timeout
+	var s1: bool = ui.menu_root.visible and sim.lives == Balance.START_LIVES 		and not ui.victory_layer.visible and not ui.opening_layer.visible
+	# 2) 失败 → 直接重玩
+	sim.state = Sim.State.DEFEAT
+	ui.show_defeat(stats)
+	await get_tree().create_timer(0.35).timeout
+	_on_replay()
+	await get_tree().create_timer(0.35).timeout
+	var s2: bool = sim.lives == Balance.START_LIVES and not ui.menu_root.visible 		and not ui.defeat_layer.visible
+	# 3) 暂停中重新开始
+	_on_pause_requested()
+	await get_tree().create_timer(0.2).timeout
+	_new_game()
+	await get_tree().create_timer(0.2).timeout
+	var s3: bool = (not paused) and sim.lives == Balance.START_LIVES 		and not ui.pause_root.visible
+	scene_ok = s1 and s2 and s3
+	print("[UICHECK] 胜利回主页=%s 失败重玩=%s 暂停重开=%s" % [str(s1), str(s2), str(s3)])
+	if not scene_ok:
+		all_ok = false
 	print("[UICHECK] 三次循环 %s" % ("全部通过 ✓" if all_ok else "存在失败 ✗"))
 	get_tree().quit()
 
@@ -484,8 +511,11 @@ func _new_game() -> void:
 	ui.hide_victory()
 	ui.hide_defeat()
 	ui.set_pause_available(true)
-	# 收掉可能还挂着的剧情层，保证新一局从干净的界面状态开始
+	# 收掉可能还挂着的过场层，保证新一局从干净的界面状态开始。
+	# 结算页平时是淡出收尾，但"重开"是瞬间动作，不能留下半透明残层。
 	ui._force_hide(ui.opening_layer)
+	ui._force_hide(ui.victory_layer)
+	ui._force_hide(ui.defeat_layer)
 	ui.hide_result()
 	ui.hide_build_menu()
 	ui.hide_tower_panel()
@@ -731,6 +761,7 @@ func _on_replay() -> void:
 	ui.hide_victory()
 	ui.hide_defeat()
 	ui.hide_result()
+	ui.hide_menu()   # 兜底：万一这局是从主菜单侧回来的，别把菜单留在画面上
 	_new_game()
 
 func _update_hover() -> void:
