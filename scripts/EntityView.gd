@@ -88,7 +88,7 @@ func _draw() -> void:
 	if sim == null:
 		return
 	_draw_goal()
-	# 茶圈画在地砖之上、摊位与怪物之下
+	# 茶圈画在地砖之上、摊位与馋鬼之下
 	_draw_tea_ring()
 	for t in sim.towers:
 		_draw_tower(t)
@@ -114,7 +114,7 @@ func _draw_popups() -> void:
 		draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.12, 0.07, 0.0, a * 0.85))
 		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.84, 0.32, a))
 
-# ---------------- 依伯鱼丸摊 ----------------
+# ---------------- 阿婆鱼丸摊 ----------------
 func _draw_goal() -> void:
 	# 判定点在格子中心；把整摊下移，让鱼丸锅正好落在判定点上
 	var c: Vector2 = sim.map.cell_to_world(Balance.GOAL_CELL) + Vector2(0, 64.0)
@@ -141,7 +141,7 @@ func _draw_goal() -> void:
 		draw_circle(pan_center + p, 5.0, Color(1.0, 0.99, 0.95))
 		draw_circle(pan_center + p + Vector2(-1.3, -1.6), 1.7, Color(1, 1, 1, 0.95))
 	if font != null:
-		draw_string(font, c + Vector2(-52, -GOAL_DRAW + 30.0), "依伯鱼丸",
+		draw_string(font, c + Vector2(-52, -GOAL_DRAW + 30.0), "阿婆鱼丸",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1.0, 0.90, 0.66))
 
 func _ball_pos(i: int, total: int) -> Vector2:

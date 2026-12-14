@@ -84,9 +84,12 @@ func run() -> void:
 	ms._gui_input(ev)
 	ck(abs(ui._music_value - 0.30) < 0.01, "音乐滑杆拖到 30%%（实际 %.3f）" % ui._music_value)
 	ck(ui._lbl_music.text == "30%", "音乐百分比标签 = " + ui._lbl_music.text)
-	var want_music_db: float = linear_to_db(maxf(0.30, 0.001)) - 9.0
-	ck(abs(main.sfx._music.volume_db - want_music_db) < 0.05,
-		"BGM volume_db 实时更新（%.2f → %.2f）" % [want_music_db, main.sfx._music.volume_db])
+	var wm = main.sfx._music
+	var want_db: float = -9.0 + linear_to_db(0.30)
+	var real_db: float = wm.early.volume_db
+	ck(abs(wm._gain - 0.30) < 0.01, "音乐滑杆传到播放器增益 %.2f" % wm._gain)
+	ck(abs(real_db - want_db) < 0.6,
+		"前段曲音量随滑杆更新（%.2f → %.2f）" % [want_db, real_db])
 
 	var sev := InputEventMouseButton.new()
 	sev.button_index = MOUSE_BUTTON_LEFT

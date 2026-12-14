@@ -17,7 +17,8 @@ var streams: Dictionary = {}
 var players: Array = []
 var _idx := 0
 var _last: Dictionary = {}
-var _music: AudioStreamPlayer
+const WaveMusic := preload("res://scripts/WaveMusic.gd")
+var _music: WaveMusic
 var _music_mul := 1.0
 var _sfx_mul := 1.0
 
@@ -34,14 +35,14 @@ func _ready() -> void:
 		p.bus = "Master"
 		add_child(p)
 		players.append(p)
-	_music = AudioStreamPlayer.new()
-	var bgm: AudioStream = load("res://assets/audio/bgm/hanabatake.ogg")
-	if bgm is AudioStreamOggVorbis:
-		bgm.loop = true
-	_music.stream = bgm
-	_music.volume_db = -9.0
+	_music = WaveMusic.new()
 	add_child(_music)
-	_music.play()
+	_music.set_music_volume(_music_mul)
+
+## 第 7 波起换成后段曲目；传相同值不会重新起播
+func set_late_music(enabled: bool) -> void:
+	if _music != null:
+		_music.set_late(enabled)
 
 func play(name: String, db: float = -6.0, min_gap: float = 0.0) -> void:
 	if not streams.has(name):
@@ -60,7 +61,7 @@ func play(name: String, db: float = -6.0, min_gap: float = 0.0) -> void:
 func set_music_volume(v: float) -> void:
 	_music_mul = clampf(v, 0.0, 1.0)
 	if _music != null:
-		_music.volume_db = linear_to_db(maxf(_music_mul, 0.001)) - 9.0
+		_music.set_music_volume(_music_mul)
 
 func set_sfx_volume(v: float) -> void:
 	_sfx_mul = clampf(v, 0.0, 1.0)

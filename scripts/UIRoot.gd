@@ -762,7 +762,7 @@ func show_build_menu(cell: Vector2i, cell_pos: Vector2, gold: int) -> void:
 	build_menu.reset_size()
 	build_menu.size = sz
 	var vp := Vector2(1920, 1080)
-	# 优先放格子右侧（怪物从左侧来，右侧遮挡最少），放不下才放左侧
+	# 优先放格子右侧（馋鬼从左侧来，右侧遮挡最少），放不下才放左侧
 	var pos: Vector2
 	if cell_pos.x + 32.0 + sz.x <= vp.x - 16.0:
 		pos = Vector2(cell_pos.x + 32.0, cell_pos.y - sz.y * 0.5)
@@ -779,7 +779,7 @@ func show_build_menu(cell: Vector2i, cell_pos: Vector2, gold: int) -> void:
 func _tower_desc(kind: String) -> String:
 	match kind:
 		"lantern": return "单体 · 射程远 攻速快"
-		"tea": return "减速 · 茶香笼罩馋妖"
+		"tea": return "减速 · 茶香笼罩馋鬼"
 		"lacquer": return "范围 · 克制抱团"
 	return ""
 
@@ -819,7 +819,7 @@ func show_tower_panel(t, cell_pos: Vector2) -> void:
 	if t.kind == "tea":
 		var rate_pct := int(round(Balance.tower_stat(t.kind, t.level, "slow_rate") * 100.0))
 		tower_box.add_child(_mk_label("减速  %d%%   |   射程  %.0f" % [rate_pct, rng], 18, Color(0.72, 0.92, 0.70)))
-		tower_box.add_child(_mk_label("范围内全部馋鬼降速，不造成伤害", 16, C_DIM))
+		tower_box.add_child(_mk_label("范围内全部黄鼬降速，不造成伤害", 16, C_DIM))
 	elif t.kind == "lacquer":
 		var h1 := Balance.tower_hit(t.kind, t.level, 0)
 		var h2 := Balance.tower_hit(t.kind, t.level, 1)
@@ -830,7 +830,7 @@ func show_tower_panel(t, cell_pos: Vector2) -> void:
 	else:
 		tower_box.add_child(_mk_label("伤害  %.0f   |   射程  %.0f" % [dmg, rng], 18))
 		tower_box.add_child(_mk_label("间隔  %.2f 秒（%.2f 发/秒）" % [interval, 1.0 / maxf(interval, 0.05)], 18))
-		tower_box.add_child(_mk_label("优先打最靠近鱼丸摊的馋鬼", 16, C_DIM))
+		tower_box.add_child(_mk_label("优先打最靠近鱼丸摊的黄鼬", 16, C_DIM))
 	tower_box.add_child(HSeparator.new())
 
 	var hb := HBoxContainer.new()

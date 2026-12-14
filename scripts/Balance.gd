@@ -18,19 +18,19 @@ const SELL_RATIO := 0.6          # 卖出返还已投入的比例
 # ---------- 敌人 ----------
 const ENEMIES := {
 	"mist": {
-		"name": "饿鬼",
+		"name": "角怪",
 		"hp": 40.0, "speed": 52.0, "radius": 15.0,
 		"reward": 6, "color": Color(0.86, 0.90, 0.98),
 		"damage_to_life": 1,
 	},
 	"fast_mist": {
-		"name": "馋鬼",
+		"name": "黄鼬",
 		"hp": 24.0, "speed": 96.0, "radius": 12.0,
 		"reward": 5, "color": Color(0.66, 0.96, 1.0),
 		"damage_to_life": 1,
 	},
 	"thick_mist": {
-		"name": "大胃王",
+		"name": "野猪",
 		"hp": 150.0, "speed": 33.0, "radius": 17.0,
 		"reward": 13, "color": Color(0.64, 0.68, 0.90),
 		"damage_to_life": 2,

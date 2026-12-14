@@ -1,6 +1,6 @@
 class_name Textures
 extends RefCounted
-## 程序生成的光斑纹理（不依赖外部素材），用于批量绘制馋妖与子弹
+## 程序生成的光斑纹理（不依赖外部素材），用于批量绘制馋鬼与子弹
 ## draw_circle 每次都要三角化多边形，数量一多就掉帧；
 ## 预渲染成纹理后用 draw_texture_rect 绘制，性能高一个量级。
 

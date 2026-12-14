@@ -140,15 +140,15 @@ func can_build(cell: Vector2i, kind: String) -> Dictionary:
 		if not e.alive:
 			continue
 		if e.cell == cell:
-			return {"ok": false, "reason": "馋妖正挡住这一格"}
-		# 正跨入的下一格同样不能落塔，否则会把馋妖压进塔里
+			return {"ok": false, "reason": "馋鬼正挡住这一格"}
+		# 正跨入的下一格同样不能落塔，否则会把馋鬼压进塔里
 		if e.path_idx + 1 < e.path.size() and e.path[e.path_idx + 1] == cell:
-			return {"ok": false, "reason": "馋妖正挡住这一格"}
+			return {"ok": false, "reason": "馋鬼正挡住这一格"}
 	var cost: int = Balance.TOWERS[kind]["costs"][0]
 	if gold < cost:
 		return {"ok": false, "reason": "金币不足"}
 	# 通路校验：临时封住，从主灯反向做一次连通性检查，
-	# 三个出生口 + 所有场上馋妖的当前格都必须仍能抵达主灯
+	# 三个出生口 + 所有场上馋鬼的当前格都必须仍能抵达主灯
 	map.set_blocked(cell, true)
 	var reached: Dictionary = router.probe_connectivity()
 	var blocked_reason := ""
@@ -160,7 +160,7 @@ func can_build(cell: Vector2i, kind: String) -> Dictionary:
 	if blocked_reason == "":
 		for e in enemies:
 			if e.alive and not reached.has(e.cell):
-				blocked_reason = "会把场上的馋妖困死"
+				blocked_reason = "会把场上的馋鬼困死"
 				break
 	map.set_blocked(cell, false)
 	if blocked_reason != "":
@@ -266,7 +266,7 @@ func gate_preview_text(gate: String) -> String:
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	if n <= 0:
 		return "下一波此门不出怪 · 点击仍可立即开波"
-	var names := {"mist": "馋鬼", "fast_mist": "馋妖", "thick_mist": "大胃王"}
+	var names := {"mist": "角怪", "fast_mist": "黄鼬", "thick_mist": "野猪"}
 	var parts: Array = []
 	for k in kinds:
 		parts.append("%s×%d" % [names.get(k, k), kinds[k]])
@@ -407,7 +407,7 @@ func _spawn_enemy(kind: String, gate: String) -> void:
 	var route: Dictionary = router.path_for(kind, gate_cell, gate)
 	e.path = route["path"]
 	if e.path.size() < 2:
-		# 极端情况下退回 AStar，保证馋妖仍可行动
+		# 极端情况下退回 AStar，保证馋鬼仍可行动
 		e.path = map.find_path(gate_cell, Balance.GOAL_CELL)
 	e.path_idx = 0
 	e.topo_ver = router.topo_version
@@ -548,7 +548,7 @@ func _find_target(t: Tower) -> Enemy:
 			t.lacquer_hits = 0
 		return heaviest
 	# 花灯：按"沿当前可走路线还剩多少步"挑，最接近鱼丸摊的先打
-	# 但会跳过已经被足够子弹锁定的目标，避免 8 座塔同时轰一只 30 血的馋鬼
+	# 但会跳过已经被足够子弹锁定的目标，避免 8 座塔同时轰一只 30 血的黄鼬
 	var busy: Dictionary = {}
 	for b in bullets:
 		if b.alive and b.target != null and b.target.alive:
@@ -689,7 +689,7 @@ func _check_end() -> void:
 			next_plan_id = StrategyAI.pick_plan(self, wave_index)
 			_prepare_next_wave()
 
-## 建/卖塔后让场上所有馋妖从当前位置重新寻路
+## 建/卖塔后让场上所有馋鬼从当前位置重新寻路
 func rebuild_paths() -> void:
 	for e in enemies:
 		if not e.alive:

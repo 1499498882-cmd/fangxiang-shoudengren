@@ -23,7 +23,7 @@ const SFX_DB := {"shot": -15.0, "hit": -17.0, "boom": -11.0, "pop": -15.0, "leak
 const SFX_GAP := {"shot": 0.10, "hit": 0.08, "boom": 0.12, "pop": 0.09, "leak": 0.18}
 
 func _ready() -> void:
-	DisplayServer.window_set_title("坊巷守灯人 · 依伯鱼丸摊")
+	DisplayServer.window_set_title("坊巷守灯人 · 阿婆鱼丸摊")
 	font = load("res://assets/fonts/LXGWWenKai-Regular.ttf")
 
 	map_view = MapView.new()
@@ -71,6 +71,8 @@ func _ready() -> void:
 		_perf_mode()
 	if "--uicheck" in OS.get_cmdline_user_args():
 		_uicheck_mode()
+	if "--bgmcheck" in OS.get_cmdline_user_args():
+		_bgmcheck_mode()
 	if "--demo-a" in OS.get_cmdline_user_args():
 		_setup_demo(0)
 	elif "--demo-b" in OS.get_cmdline_user_args():
@@ -102,7 +104,7 @@ func _setup_demo(which: int) -> void:
 	sim.start_wave()
 	ui.show_toast("演示 %s · 同一波第 6 波 · AI 选择：%s" % ["A" if which == 0 else "B", sim.last_plan_text])
 
-# 压测：满屏塔 + 大量馋妖，统计真实渲染 FPS
+# 压测：满屏塔 + 大量馋鬼，统计真实渲染 FPS
 func _stress_mode() -> void:
 	var spots := [
 		Vector2i(13, 2), Vector2i(15, 2), Vector2i(13, 5), Vector2i(15, 5),
@@ -159,7 +161,7 @@ func _stress_mode() -> void:
 	var avg_fps := float(frames) / elapsed
 	var dir := ProjectSettings.globalize_path("res://tests")
 	DirAccess.make_dir_recursive_absolute(dir)
-	var txt := "压测条件：1920×1080 全屏画布，%d 座满级塔，维持 %d 个同屏馋妖，持续 %.0f 秒\n" % [spots.size(), target, elapsed]
+	var txt := "压测条件：1920×1080 全屏画布，%d 座满级塔，维持 %d 个同屏馋鬼，持续 %.0f 秒\n" % [spots.size(), target, elapsed]
 	txt += "平均 FPS：%.1f\n最低采样 FPS：%.1f\n" % [avg_fps, min_fps]
 	txt += "峰值：同屏 %d 个敌人 + %d 发子弹\n" % [sim.peak_enemies, sim.peak_bullets]
 	txt += "帧数：%d，用时 %.2f 秒\n" % [frames, elapsed]
@@ -278,6 +280,39 @@ func _fake_key(code: int) -> InputEventKey:
 	e.pressed = true
 	e.echo = false
 	return e
+
+func _bgmcheck_mode() -> void:
+	## 验证双曲播放器：时长、交叉淡化方向、结算回前曲
+	await get_tree().create_timer(0.6).timeout
+	var wm = sfx._music
+	var e_len: float = wm.early.stream.get_length()
+	var l_len: float = wm.late.stream.get_length()
+	print("[BGM] 前段《鱼丸跳跳锅》%.2f 秒（期望 90）" % e_len)
+	print("[BGM] 后段《南后街大追逐》%.2f 秒（期望 84）" % l_len)
+	print("[BGM] 初始状态：early.playing=%s late.playing=%s mix=%.2f" % [
+		str(wm.early.playing), str(wm.late.playing), wm.mix])
+	var ok_len: bool = absf(e_len - 90.0) < 0.6 and absf(l_len - 84.0) < 0.6
+	# 切到后段
+	sfx.set_late_music(true)
+	await get_tree().create_timer(1.7).timeout
+	var to_late: bool = wm.mix > 0.99 and wm.late.playing and not wm.early.playing
+	print("[BGM] 切后段后：mix=%.2f early.playing=%s late.playing=%s → %s" % [
+		wm.mix, str(wm.early.playing), str(wm.late.playing), "PASS" if to_late else "FAIL"])
+	# 切回前段
+	sfx.set_late_music(false)
+	await get_tree().create_timer(1.7).timeout
+	var to_early: bool = wm.mix < 0.01 and wm.early.playing and not wm.late.playing
+	print("[BGM] 切回前段：mix=%.2f early.playing=%s late.playing=%s → %s" % [
+		wm.mix, str(wm.early.playing), str(wm.late.playing), "PASS" if to_early else "FAIL"])
+	# 音量不影响切换
+	sfx.set_music_volume(0.3)
+	await get_tree().create_timer(0.1).timeout
+	var vol_ok: bool = absf(wm._gain - 0.3) < 0.01
+	print("[BGM] 音量传入增益 %.2f → %s" % [wm._gain, "PASS" if vol_ok else "FAIL"])
+	sfx.set_music_volume(0.8)
+	print("[BGM] 时长=%s 换后=%s 换回=%s 音量=%s" % [
+		str(ok_len), str(to_late), str(to_early), str(vol_ok)])
+	get_tree().quit()
 
 func _perf_mode() -> void:
 	## 离屏压测：建满塔 + 多座茶摊，跑第 8 波（70 只），每 3 秒采一次 FPS
@@ -493,6 +528,7 @@ func _shot_mode() -> void:
 	get_tree().quit()
 
 func _new_game() -> void:
+	sfx.set_late_music(false)   # 重开一律回到前段曲
 	map = MapData.new()
 	sim = Sim.new(map)
 	speed = 1
@@ -523,7 +559,7 @@ func _new_game() -> void:
 	ui.set_selection_text("")
 	map_view.setup(map, sim)
 	entity_view.setup(sim, font)
-	ui.show_toast("守住依伯的鱼丸摊 · 点击空地摆摊")
+	ui.show_toast("守住阿婆的鱼丸摊 · 点击空地摆摊")
 
 # =========================================================
 # 主循环
@@ -544,9 +580,12 @@ func _process(delta: float) -> void:
 		for i in speed:
 			sim.step(step_dt)
 		if sim.state == Sim.State.PLAYING:
+			# 第 7 波（索引 6）正式开战后切到后段曲；备战期保持当前曲目
+			sfx.set_late_music(sim.wave_index >= 6)
 			real_time += delta
 		_update_hover()
 	elif (sim.state == Sim.State.VICTORY or sim.state == Sim.State.DEFEAT) and not result_shown:
+		sfx.set_late_music(false)   # 结算时把鼓声退下，给结尾留空间
 		result_shown = true
 		_update_hover()
 		var stats := {
@@ -895,7 +934,7 @@ func _on_sell() -> void:
 	entity_view.selected_tower = null
 	map_view.queue_redraw()
 	ui.hide_tower_panel()
-	ui.show_toast("已卖出，格子已释放，馋妖重新寻路")
+	ui.show_toast("已卖出，格子已释放，馋鬼重新寻路")
 
 func _on_next_wave() -> void:
 	if not sim.can_start_wave():
