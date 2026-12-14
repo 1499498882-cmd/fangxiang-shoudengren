@@ -371,6 +371,14 @@ func _shot_mode() -> void:
 	img0 = get_viewport().get_texture().get_image()
 	img0.save_png(dir0 + "/shot_guide.png")
 	print("[SHOT] saved ", dir0 + "/shot_guide.png")
+	# 另外两页标签的真实运行截图
+	for ti in [1, 2]:
+		ui._set_guide_tab(ti)
+		await get_tree().create_timer(0.3).timeout
+		await RenderingServer.frame_post_draw
+		var timg := get_viewport().get_texture().get_image()
+		timg.save_png(dir0 + "/shot_guide_tab%d.png" % ti)
+		print("[SHOT] saved ", dir0 + "/shot_guide_tab%d.png" % ti)
 	ui.close_guide()
 	ui.open_controls()
 	await get_tree().create_timer(0.3).timeout
