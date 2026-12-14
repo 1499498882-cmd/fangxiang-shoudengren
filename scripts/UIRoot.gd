@@ -280,7 +280,10 @@ func _on_menu_start() -> void:
 	menu_root.visible = false
 	guide_layer.visible = false
 	controls_layer.visible = false
-	opening_layer.visible = true
+	# 必须走 show_opening 的淡入，不能只把 visible 设成 true：
+	# 上一局的 hide_opening 把 modulate.a 留在了 0，直接显示会得到一个
+	# 全透明但 MOUSE_FILTER_STOP 的整层控件，把所有点击都吃掉。
+	show_opening()
 	start_requested.emit()
 
 func open_menu_settings() -> void:
@@ -516,12 +519,27 @@ func _set_guide_tab(i: int) -> void:
 	guide_panel.texture = load(MENU_DIR + GUIDE_TABS[i])
 
 func show_menu() -> void:
+	# 回主菜单时把剧情层彻底收起来：取消未完成的淡入淡出，压掉透明度，
+	# 否则残留的可见层会挡住下一次进入时的点击。
+	_force_hide(opening_layer)
 	menu_root.visible = true
 	menu_title.visible = true
 	for b in menu_buttons:
 		b.visible = true
 	guide_layer.visible = false
 	controls_layer.visible = false
+
+## 立即隐藏一层并取消它身上的补间，避免淡出回调事后再把 visible 改回来
+func _force_hide(node: Control) -> void:
+	if node == null:
+		return
+	if _fades.has(node):
+		var tw: Tween = _fades[node]
+		if tw != null and tw.is_valid():
+			tw.kill()
+		_fades.erase(node)
+	node.visible = false
+	node.modulate.a = 0.0
 
 func hide_menu() -> void:
 	menu_root.visible = false

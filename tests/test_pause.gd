@@ -122,22 +122,24 @@ func run() -> void:
 		await process_frame
 	ck(sim.wave_clock > wc0, "继续后 wave_clock 重新推进")
 
-	# 退出确认：exit → confirm 面板 → back 返回
+	# 暂停页的按钮现在是「返回主界面」：直接回主菜单，不再弹退出确认
 	ui.btn_pause.pressed.emit()
 	await process_frame
 	ui.btn_exit_confirm.pressed.emit()
 	await process_frame
-	ck(ui.confirm_layer.visible, "退出按钮 → 确认面板显示")
-	ck(not ui.pause_panel.visible, "主面板被替换")
-	ck(main.paused, "确认面板期间仍然暂停")
-	ui.btn_back.pressed.emit()
 	await process_frame
-	ck(ui.pause_panel.visible and not ui.confirm_layer.visible, "返回按钮 → 回到暂停面板")
-	ui.btn_exit_confirm.pressed.emit()
+	ck(not ui.confirm_layer.visible, "暂停页退出按钮不再弹确认框")
+	ck(ui.menu_root.visible, "暂停页退出按钮 → 回到主菜单")
+	ck(not main.paused, "返回主界面后暂停状态清除")
+
+	# 主菜单的「退出游戏」仍然走确认框，单独验证
+	ui.open_quit_confirm()
 	await process_frame
+	ck(ui.confirm_layer.visible, "主菜单退出确认框可显示")
 	ck(ui.btn_quit_yes != null, "确认退出按钮存在")
-	ui.btn_back.pressed.emit()
+	ui.close_quit_confirm()
 	await process_frame
+	ck(not ui.confirm_layer.visible, "关闭退出确认框")
 	main._on_resume_requested()
 
 	print("")

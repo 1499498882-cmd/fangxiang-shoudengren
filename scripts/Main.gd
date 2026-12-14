@@ -69,6 +69,8 @@ func _ready() -> void:
 		_stress_mode()
 	if "--perf" in OS.get_cmdline_user_args():
 		_perf_mode()
+	if "--uicheck" in OS.get_cmdline_user_args():
+		_uicheck_mode()
 	if "--demo-a" in OS.get_cmdline_user_args():
 		_setup_demo(0)
 	elif "--demo-b" in OS.get_cmdline_user_args():
@@ -185,6 +187,58 @@ func _spawn_stress_batch(sim_ref: Sim, paths: Array, rng: RandomNumberGenerator,
 		e.path_idx = 0
 
 # 调试用：自动布防、开波、截图，便于检查画面
+func _uicheck_mode() -> void:
+	## 自动跑 3 次「主菜单 → 开始 → 剧情 → 进巷布防 → 建塔」，验证第二步之后仍然能建造
+	await get_tree().create_timer(0.4).timeout
+	var all_ok := true
+	for round in 3:
+		ui.show_menu()
+		await get_tree().create_timer(0.15).timeout
+		ui._on_menu_start()
+		await get_tree().create_timer(0.85).timeout
+		var opening_shown: bool = ui.opening_layer.visible and ui.opening_layer.modulate.a > 0.9
+		# 开场期间按键必须被吃掉：金币、波次都不能变
+		var gold_before: int = sim.gold
+		var wave_before: int = sim.wave_index
+		_handle_key(_fake_key(KEY_SPACE))
+		_handle_key(_fake_key(KEY_1))
+		_handle_key(_fake_key(KEY_U))
+		var keys_ignored: bool = sim.gold == gold_before and sim.wave_index == wave_before \
+			and sim.state == Sim.State.PREP and sim.spawn_queue.is_empty()
+		_on_enter_battle()
+		await get_tree().create_timer(0.6).timeout
+		var opening_gone: bool = (not ui.opening_layer.visible) and ui.opening_layer.modulate.a < 0.1
+		# 进布防后必须能正常建塔（这就是"点不动"的直接回归断言）
+		var built: bool = sim.build_tower(Vector2i(10, 7), "lantern")["ok"]
+		# 弹建造菜单并截图，记录第一次 / 第三次进入时点石砖的真实画面
+		if round == 0 or round == 2:
+			ui.show_build_menu(Vector2i(11, 7), map.cell_to_world(Vector2i(11, 7)), sim.gold)
+			await RenderingServer.frame_post_draw
+			var shot_dir := ProjectSettings.globalize_path("res://shots")
+			DirAccess.make_dir_recursive_absolute(shot_dir)
+			var shot := get_viewport().get_texture().get_image()
+			shot.save_png(shot_dir + "/uicheck_round%d_build.png" % (round + 1))
+			print("[UICHECK] 截图 shots/uicheck_round%d_build.png" % (round + 1))
+			ui.hide_build_menu()
+		var gold_ok: bool = sim.gold == Balance.START_GOLD - 55
+		var ok: bool = opening_shown and opening_gone and built and keys_ignored and gold_ok
+		if not ok:
+			all_ok = false
+		print("[UICHECK] 第%d次 开场可见=%s 收起干净=%s 按键无效=%s 可建造=%s 金币=%d(期望 %d)" % [
+			round + 1, str(opening_shown), str(opening_gone), str(keys_ignored),
+			str(built), sim.gold, Balance.START_GOLD - 55])
+		_new_game()
+		await get_tree().create_timer(0.25).timeout
+	print("[UICHECK] 三次循环 %s" % ("全部通过 ✓" if all_ok else "存在失败 ✗"))
+	get_tree().quit()
+
+func _fake_key(code: int) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	e.echo = false
+	return e
+
 func _perf_mode() -> void:
 	## 离屏压测：建满塔 + 多座茶摊，跑第 8 波（70 只），每 3 秒采一次 FPS
 	ui.hide_menu()
@@ -417,6 +471,8 @@ func _new_game() -> void:
 	ui.hide_victory()
 	ui.hide_defeat()
 	ui.set_pause_available(true)
+	# 收掉可能还挂着的剧情层，保证新一局从干净的界面状态开始
+	ui._force_hide(ui.opening_layer)
 	ui.hide_result()
 	ui.hide_build_menu()
 	ui.hide_tower_panel()
@@ -433,6 +489,11 @@ func _process(delta: float) -> void:
 	fps_smooth = lerpf(fps_smooth, Engine.get_frames_per_second(), 0.12)
 	# 暂停：不推进模拟、不累加真实时间，地图/实体视图也停帧（动画全部冻结）
 	if paused:
+		ui.refresh(sim, fps_smooth)
+		return
+	# 开场剧情期间也不推进：备战倒计时被跑完的话会自动开波，
+	# 玩家还在看剧情，第一波就已经杀过来了。
+	if ui.opening_layer != null and ui.opening_layer.visible:
 		ui.refresh(sim, fps_smooth)
 		return
 	if sim.state == Sim.State.PLAYING or sim.state == Sim.State.PREP:
@@ -507,6 +568,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_key(event: InputEventKey) -> void:
 	# 主菜单显示时不吃游戏快捷键（显示模式切换除外）
 	if ui.menu_root != null and ui.menu_root.visible and event.keycode != KEY_F11:
+		return
+	# 开场剧情显示时同样不吃：否则玩家在剧情页按空格/123 会提前开波或摆摊
+	if ui.opening_layer != null and ui.opening_layer.visible and event.keycode != KEY_F11:
 		return
 	# 暂停时只响 ESC / F11
 	if paused and event.keycode != KEY_ESCAPE and event.keycode != KEY_F11:
