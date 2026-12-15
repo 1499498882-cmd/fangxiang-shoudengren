@@ -198,7 +198,7 @@ func _build_menu() -> void:
 			"settings":
 				b.pressed.connect(open_menu_settings)
 			"exit":
-				b.pressed.connect(open_quit_confirm)
+				b.pressed.connect(func(): open_quit_confirm(true))
 		menu_root.add_child(b)
 		menu_buttons.append(b)
 
@@ -415,7 +415,12 @@ func _build_story() -> void:
 	victory_layer.add_child(victory_stats)
 
 func show_opening() -> void:
-	_fade_node(opening_layer, 1.0, 0.7)
+	# 直接满不透明显示，不做淡入：主菜单淡出的同时开场淡入，
+	# 两边都半透明的中间那段会把地图露出来（玩家说的「见到一眼地图」）。
+	_cancel_fade(opening_layer)
+	opening_layer.modulate.a = 1.0
+	opening_layer.visible = true
+	opening_layer.move_to_front()
 
 func hide_opening() -> void:
 	_fade_node(opening_layer, 0.0, 0.45, true)
@@ -430,6 +435,15 @@ func hide_victory() -> void:
 
 # ---------------- 淡入淡出 ----------------
 var _fades: Dictionary = {}
+
+## 杀掉某个节点上还没跑完的淡入淡出
+func _cancel_fade(node: Control) -> void:
+	if node == null or not _fades.has(node):
+		return
+	var old: Tween = _fades[node]
+	if old != null and old.is_valid():
+		old.kill()
+	_fades.erase(node)
 
 func _fade_node(node: Control, target: float, dur: float, hide_after: bool = false) -> void:
 	if node == null:
@@ -1307,7 +1321,11 @@ func hide_pause() -> void:
 func is_pause_open() -> bool:
 	return pause_root.visible
 
-func open_quit_confirm() -> void:
+## 退出确认框是从哪儿打开的（主菜单 / 游戏内暂停页）
+var quit_from_menu := false
+
+func open_quit_confirm(from_menu: bool = false) -> void:
+	quit_from_menu = from_menu
 	pause_root.visible = true
 	pause_root.move_to_front()
 	pause_panel.visible = false
@@ -1315,7 +1333,46 @@ func open_quit_confirm() -> void:
 
 func close_quit_confirm() -> void:
 	confirm_layer.visible = false
-	pause_panel.visible = true
+	# 从主菜单点「退出」时不能把暂停页露出来（那就是「取消后跳到设置界面」的来源）
+	if quit_from_menu:
+		quit_from_menu = false
+		settings_from_menu = false
+		pause_root.visible = false
+	else:
+		pause_panel.visible = true
+
+## ESC 的统一入口：按「最上层优先」逐级关闭。
+## 返回 true 表示这次 ESC 已被界面吃掉，主循环不要再处理。
+func handle_escape() -> bool:
+	# 1) 退出确认框 → 取消
+	if confirm_layer != null and confirm_layer.visible:
+		close_quit_confirm()
+		return true
+	# 2) 暂停 / 设置层
+	if pause_root != null and pause_root.visible:
+		if settings_from_menu:
+			# 从主菜单进来的设置：关掉，回主菜单
+			settings_from_menu = false
+			pause_root.visible = false
+			pause_panel.visible = true
+			menu_root.visible = true
+			return true
+		# 游戏内暂停：ESC = 继续
+		resume_requested.emit()
+		return true
+	# 3) 图鉴 / 操作说明 → 回主菜单
+	if guide_layer != null and guide_layer.visible:
+		close_guide()
+		return true
+	if controls_layer != null and controls_layer.visible:
+		close_controls()
+		return true
+	# 4) 主菜单 / 开场 / 结算：ESC 留给主循环决定（主菜单上不做事）
+	if menu_root != null and menu_root.visible:
+		return true
+	if opening_layer != null and opening_layer.visible:
+		return true
+	return false
 
 func set_pause_available(v: bool) -> void:
 	btn_pause.visible = v

@@ -742,6 +742,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_handle_key(event)
 
 func _handle_key(event: InputEventKey) -> void:
+	# ESC 走「最上层优先」的逐级关闭：确认框 → 暂停/设置 → 图鉴/操作 → 主菜单
+	if event.keycode == KEY_ESCAPE and ui.handle_escape():
+		return
 	# 主菜单显示时不吃游戏快捷键（显示模式切换除外）
 	if ui.menu_root != null and ui.menu_root.visible and event.keycode != KEY_F11:
 		return
