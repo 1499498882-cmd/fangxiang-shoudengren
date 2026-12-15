@@ -10,6 +10,8 @@ var late: AudioStreamPlayer
 var mix := 0.0
 var target := 0.0
 var _gain := 1.0
+## 起播计数，仅用于自测：每首曲只应各起播一次
+var play_count := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -44,12 +46,13 @@ func set_late(enabled: bool) -> void:
 	var incoming := late if enabled else early
 	if not incoming.playing:
 		incoming.play()
+		play_count += 1
 	set_process(true)
 
 func _process(delta: float) -> void:
 	mix = move_toward(mix, target, delta / FADE_SECONDS)
 	_apply_levels()
-	if mix == target:
+	if absf(mix - target) < 0.001:
 		var outgoing := early if target == 1.0 else late
 		outgoing.stop()
 		set_process(false)

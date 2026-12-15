@@ -312,6 +312,39 @@ func _bgmcheck_mode() -> void:
 	sfx.set_music_volume(0.8)
 	print("[BGM] 时长=%s 换后=%s 换回=%s 音量=%s" % [
 		str(ok_len), str(to_late), str(to_early), str(vol_ok)])
+
+	# 关键：换曲过程中两首同时播放多久？必须只覆盖 1.5 秒淡化
+	sfx.set_late_music(true)
+	var both := 0.0
+	var samples := 0
+	var t := 0.0
+	while t < 4.0:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+		samples += 1
+		if wm.early.playing and wm.late.playing:
+			both += 0.1
+	print("[BGM] 切换过程中两首同时播放 %.1f 秒（期望 ≤ 1.6，淡化时长 1.5）" % both)
+	print("[BGM] 4 秒后状态：early.playing=%s late.playing=%s mix=%.2f" % [
+		str(wm.early.playing), str(wm.late.playing), wm.mix])
+	print("[BGM] 重叠检查 → %s" % ("PASS" if both <= 1.6 else "FAIL 两首同时响太久"))
+	# 还原到前段
+	sfx.set_late_music(false)
+	await get_tree().create_timer(1.7).timeout
+	print("[BGM] 还原后：early.playing=%s late.playing=%s mix=%.2f" % [
+		str(wm.early.playing), str(wm.late.playing), wm.mix])
+
+	# 模拟「每帧调用」：2 秒内 120 次 set_late(true)，只应起播 1 次
+	var pc0: int = wm.play_count
+	for i in 120:
+		sfx.set_late_music(true)
+	await get_tree().create_timer(0.2).timeout
+	var started: int = wm.play_count - pc0
+	print("[BGM] 连续 120 次 set_late(true) → 新起播 %d 次（期望 1）" % started)
+	await get_tree().create_timer(1.7).timeout
+	print("[BGM] 之后：early.playing=%s late.playing=%s → %s" % [
+		str(wm.early.playing), str(wm.late.playing),
+		"PASS" if (wm.late.playing and not wm.early.playing) else "FAIL"])
 	get_tree().quit()
 
 func _perf_mode() -> void:
