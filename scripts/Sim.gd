@@ -596,8 +596,7 @@ func _lacquer_hit(t: Tower, target: Enemy) -> void:
 	var dmg := Balance.tower_hit("lacquer", t.level, idx)
 	t.lacquer_hits += 1
 	target.lacquer_marks[t.id] = t.lacquer_hits
-	t.total_damage += dmg
-	_damage(target, dmg)
+	t.total_damage += _damage(target, dmg)
 	effects.append(_mk_effect(target.pos, 18.0, 0.22, Color(0.95, 0.45, 0.35), "lacquer_stroke"))
 	if t.lacquer_hits >= 3:
 		effects.append(_mk_effect(target.pos, 46.0, 0.42, Color(1.0, 0.6, 0.42), "lacquer_bloom"))
@@ -627,9 +626,9 @@ func _update_bullets(dt: float) -> void:
 
 func _impact(b: Bullet) -> void:
 	if b.target != null and b.target.alive:
-		_damage(b.target, b.damage)
+		var dealt: float = _damage(b.target, b.damage)
 		if b.owner_tower != null and is_instance_valid(b.owner_tower):
-			b.owner_tower.total_damage += b.damage
+			b.owner_tower.total_damage += dealt
 	effects.append(_mk_effect(b.pos, 16.0, 0.18, b.color, "hit"))
 	_push_sfx("hit")
 
@@ -637,9 +636,13 @@ func _push_sfx(n: String) -> void:
 	if sfx.size() < 48:
 		sfx.append(n)
 
-func _damage(e: Enemy, amount: float) -> void:
+## 返回实际扣掉的血量（不超过目标剩余血量）。
+## 记伤必须用这个返回值：怪只剩 5 血而塔打 47 时，那 42 点溢出没有真的打出去，
+## 记进 total_damage 会让塔的累计伤害超过全场敌人总血量。
+func _damage(e: Enemy, amount: float) -> float:
 	if not e.alive:
-		return
+		return 0.0
+	var dealt: float = minf(amount, e.hp)
 	e.hp -= amount
 	e.flash = 0.1
 	if e.hp <= 0.0:
@@ -650,6 +653,7 @@ func _damage(e: Enemy, amount: float) -> void:
 		popups.append({"pos": e.pos + Vector2(0, -e.radius - 4.0), "text": "+%d" % e.reward, "t": 0.0})
 		effects.append(_mk_effect(e.pos, e.radius * 2.2, 0.32, Color(0.75, 0.85, 1.0), "pop"))
 		_push_sfx("pop")
+	return dealt
 
 func _update_effects(dt: float) -> void:
 	for fx in effects:

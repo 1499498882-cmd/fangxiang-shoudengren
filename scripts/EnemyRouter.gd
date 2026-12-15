@@ -16,11 +16,18 @@ extends RefCounted
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0)]
 
 ## 评分里的火力权重：普通怪优先近路，快怪明显避火力，胖怪只看步数
-const FIRE_WEIGHT := {"mist": 0.0, "fast_mist": 0.75, "thick_mist": 0.0}
+const FIRE_WEIGHT := {"mist": 0.0, "fast_mist": 0.40, "thick_mist": 0.0}
 ## 允许比真实最短路多走的格数上限
 const SLACK := {"mist": 2, "fast_mist": 2, "thick_mist": 0}
 ## 普通怪出生侧偏好的权重（只作用于平均 side_badness，0~1）
 const SIDE_TERM := 2.5
+## 远离中央走廊的代价：对所有怪生效。网格越往上下两边走越贵，
+## 让怪不会为了躲火力贴着 y=3 / y=13 横穿整张图；但只是加权，不是禁止，
+## 玩家把主街堵死之后它们仍然能改走侧路。
+const OUTER_TERM := 1.15
+## 中央走廊的行（地图高 16）
+const HUB_TOP := 6
+const HUB_BOTTOM := 9
 ## 路径缓存上限，防止长局无限增长
 const MAX_CACHE := 8192
 
@@ -177,7 +184,7 @@ func weighted_path(from: Vector2i, kind: String, side: String, fire_weight: floa
 			var n: Vector2i = u + dir
 			if not _walkable(n):
 				continue
-			var step := 1.0 + fire_weight * float(fire_at(n))
+			var step := 1.0 + fire_weight * float(fire_at(n)) + OUTER_TERM * _outer_badness(n)
 			if side_weight > 0.0:
 				step += side_weight * side_badness(n, side)
 			var nc: float = c + step
@@ -200,6 +207,13 @@ func weighted_path(from: Vector2i, kind: String, side: String, fire_weight: floa
 	return path
 
 ## 出生侧「走偏」程度：只在前半段生效，x 越大逐渐失效
+## 离中央走廊的行数（0 = 在走廊内，1 = 最边上）
+func _outer_badness(cell: Vector2i) -> float:
+	if cell.y >= HUB_TOP and cell.y <= HUB_BOTTOM:
+		return 0.0
+	var d: int = HUB_TOP - cell.y if cell.y < HUB_TOP else cell.y - HUB_BOTTOM
+	return clampf(float(d) / 4.0, 0.0, 1.0)
+
 func side_badness(cell: Vector2i, side: String) -> float:
 	var fade: float = clampf(1.0 - float(cell.x) / (float(map.cols) * 0.55), 0.0, 1.0)
 	if fade <= 0.0:
@@ -222,14 +236,19 @@ func score_path(path: Array, kind: String, side: String) -> Dictionary:
 	var steps: int = path.size() - 1
 	var fire := 0
 	var bad := 0.0
+	var outer := 0.0
 	for cell in path:
 		fire += fire_at(cell)
+		outer += _outer_badness(cell)
 		if kind == "mist":
 			bad += side_badness(cell, side)
 	var w: float = float(FIRE_WEIGHT.get(kind, 0.0))
 	var score: float = float(steps) + w * float(fire)
 	if kind == "mist" and path.size() > 0:
 		score += SIDE_TERM * (bad / float(path.size()))
+	# 贴边横穿要算总代价而不是平均值：短路径贴边只是绕一下，
+	# 横穿整张地图的贴边路线必须被明显压下去。
+	score += OUTER_TERM * outer * 0.35
 	return {"steps": steps, "fire": fire, "score": score}
 
 ## 旧路径「剩余段」的评分，用于判断快怪是否值得换路
@@ -262,8 +281,15 @@ func path_for(kind: String, from: Vector2i, side: String) -> Dictionary:
 		"mist":
 			cands.append(["side", weighted_path(from, kind, side, float(FIRE_WEIGHT["mist"]))])
 		"fast_mist":
-			cands.append(["fire", weighted_path(from, kind, side, 0.75)])
-			cands.append(["fire_strong", weighted_path(from, kind, side, 1.5)])
+			# 候选生成和评分必须用同一个避火权重，否则会选出「生成时躲火力、
+			# 评分时又嫌它绕」的路线
+			var fw: float = float(FIRE_WEIGHT["fast_mist"])
+			cands.append(["fire", weighted_path(from, kind, side, fw)])
+			cands.append(["fire_strong", weighted_path(from, kind, side, fw * 2.0)])
+		"thick_mist":
+			# 野猪原本只有「最短路」一个候选，两条等长路线打平时会贴着地图外沿横穿；
+			# 补一个带走廊代价的候选，让它回到中央街道
+			cands.append(["outer", weighted_path(from, kind, side, 0.0)])
 
 	var slack: int = int(SLACK.get(kind, 0))
 	var best: Dictionary = {}

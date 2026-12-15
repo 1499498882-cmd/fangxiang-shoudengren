@@ -12,6 +12,8 @@ var paused: bool = false
 var real_time: float = 0.0
 var fps_smooth: float = 60.0
 var hover_cell: Vector2i = Vector2i(-99, -99)
+## 上次路线预览选中的入口，自测时用来对齐比较
+var route_preview_gate := ""
 var hover_active: bool = false
 var selected_cell: Vector2i = Vector2i(-99, -99)
 var selected_tower = null
@@ -73,6 +75,8 @@ func _ready() -> void:
 		_uicheck_mode()
 	if "--bgmcheck" in OS.get_cmdline_user_args():
 		_bgmcheck_mode()
+	if "--routecheck" in OS.get_cmdline_user_args():
+		_routecheck_mode()
 	if "--demo-a" in OS.get_cmdline_user_args():
 		_setup_demo(0)
 	elif "--demo-b" in OS.get_cmdline_user_args():
@@ -280,6 +284,55 @@ func _fake_key(code: int) -> InputEventKey:
 	e.pressed = true
 	e.echo = false
 	return e
+
+func _routecheck_mode() -> void:
+	## 第三步交付：同一格「建造前 / 预览中 / 建造后」三张图 + 路径长度记录
+	ui.hide_menu()
+	await get_tree().create_timer(0.4).timeout
+	sim.gold = 2000
+	# 先摆两座陪衬塔，让预览有实际改道效果
+	sim.build_tower(Vector2i(9, 7), "lantern")
+	sim.build_tower(Vector2i(9, 8), "lantern")
+	var cell := Vector2i(16, 7)
+	var shot_dir := ProjectSettings.globalize_path("res://shots")
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+
+	# 1) 建造前：选中空格，显示建造菜单
+	selected_cell = cell
+	ui.show_build_menu(cell, map.cell_to_world(cell), sim.gold)
+	await get_tree().create_timer(0.35).timeout
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(shot_dir + "/step03_before.png")
+	print("[ROUTE] 建造前 %s" % str(cell))
+
+	# 2) 预览中：指向花灯摊，显示路线变化
+	preview_range_for("lantern")
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	img = get_viewport().get_texture().get_image()
+	img.save_png(shot_dir + "/step03_preview.png")
+	var old_len: int = map_view.route_old.size()
+	var new_len: int = map_view.route_new.size()
+	print("[ROUTE] 预览：当前 %d 格 → 建造后 %d 格，封路=%s" % [
+		old_len, new_len, str(map_view.route_blocked)])
+
+	# 3) 建造后
+	clear_preview_range()
+	ui.hide_build_menu()
+	sim.build_tower(cell, "lantern")
+	await get_tree().create_timer(0.35).timeout
+	await RenderingServer.frame_post_draw
+	img = get_viewport().get_texture().get_image()
+	img.save_png(shot_dir + "/step03_after.png")
+	sim.router.invalidate_all()
+	var cmp_gate: String = route_preview_gate if route_preview_gate != "" else "main"
+	var after_path: Array = sim.router.path_for("mist", Balance.GATES[cmp_gate], cmp_gate).get("path", [])
+	var after_len: int = after_path.size()
+	print("[ROUTE] 建造后 %s 实走 %d 格（预览预测 %d 格）→ %s" % [
+		cmp_gate, after_len, new_len, "一致" if after_len == new_len else "不一致"])
+	print("[ROUTE] 三张图已保存 step03_before / preview / after")
+	get_tree().quit()
 
 func _bgmcheck_mode() -> void:
 	## 验证双曲播放器：时长、交叉淡化方向、结算回前曲
@@ -998,7 +1051,73 @@ func preview_range_for(kind: String) -> void:
 	# 配置里是 range_cells 数组（按等级），这里取 1 级的实际像素射程
 	map_view.preview_range = Balance.tower_stat(kind, 1, "range")
 	map_view.queue_redraw()
+	_update_route_preview(cell, kind)
 
 func clear_preview_range() -> void:
 	map_view.preview_range = 0.0
+	map_view.clear_route_preview()
+	map_view.queue_redraw()
+
+func _gate_cn(g: String) -> String:
+	match g:
+		"main": return "主街"
+		"left": return "上巷"
+		"right": return "右巷"
+	return g
+
+## 预演「在这一格建这种塔」之后三条路的长度变化。
+## 只临时改 astar 的封格状态，算完立刻还原，不动金币、波次队列和正式寻路缓存。
+func _update_route_preview(cell: Vector2i, kind: String) -> void:
+	if sim.state != Sim.State.PREP or not map.is_buildable(cell) or sim.tower_at(cell) != null:
+		map_view.clear_route_preview()
+		return
+	var before: Dictionary = {}
+	for g in Balance.GATES:
+		before[g] = sim.router.path_for("mist", Balance.GATES[g], g).get("path", [])
+
+	# 真的建一座、算完立刻拆掉：这样寻路状态、火力图、towers 数组
+	# 和玩家实际点下去之后完全一致，不会出现「预览说多走 4 格、实际走了 1 格」。
+	var gold0: int = sim.gold
+	sim.gold += 9999
+	var built_t: Dictionary = sim.build_tower(cell, kind)
+	var built: bool = bool(built_t.get("ok", false))
+	var blocked_gate := ""
+	var best_gate := ""
+	var best_delta := -99999
+	var best_new: Array = []
+	if built:
+		for g in Balance.GATES:
+			var after: Array = sim.router.path_for("mist", Balance.GATES[g], g).get("path", [])
+			if after.is_empty():
+				blocked_gate = g
+				continue
+			var delta: int = after.size() - int(before[g].size())
+			if delta > best_delta:
+				best_delta = delta
+				best_gate = g
+				best_new = after
+		var tower_obj = sim.tower_at(cell)
+		if tower_obj != null:
+			sim.sell_tower(tower_obj)
+	sim.gold = gold0
+	sim.router.invalidate_all()
+
+	if blocked_gate != "":
+		map_view.route_blocked = true
+		map_view.route_cell = cell
+		map_view.route_old = []
+		map_view.route_new = []
+		ui.show_toast("%s会被堵住，需要留一格通道" % _gate_cn(blocked_gate))
+	elif best_gate != "":
+		map_view.route_blocked = false
+		map_view.route_cell = cell
+		map_view.route_old = before[best_gate]
+		map_view.route_new = best_new
+		route_preview_gate = best_gate
+		var cn := _gate_cn(best_gate)
+		if best_delta <= 0:
+			ui.show_toast("%s · 路线长度不变（%d 格）" % [cn, best_new.size()])
+		else:
+			ui.show_toast("%s · 馋鬼预计多走 %d 格（%d → %d）" % [
+				cn, best_delta, int(before[best_gate].size()), best_new.size()])
 	map_view.queue_redraw()

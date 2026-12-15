@@ -20,19 +20,19 @@ const ENEMIES := {
 	"mist": {
 		"name": "角怪",
 		"hp": 40.0, "speed": 52.0, "radius": 15.0,
-		"reward": 6, "color": Color(0.86, 0.90, 0.98),
+		"reward": 8, "color": Color(0.86, 0.90, 0.98),
 		"damage_to_life": 1,
 	},
 	"fast_mist": {
 		"name": "黄鼬",
 		"hp": 24.0, "speed": 96.0, "radius": 12.0,
-		"reward": 5, "color": Color(0.66, 0.96, 1.0),
+		"reward": 7, "color": Color(0.66, 0.96, 1.0),
 		"damage_to_life": 1,
 	},
 	"thick_mist": {
 		"name": "野猪",
 		"hp": 150.0, "speed": 33.0, "radius": 17.0,
-		"reward": 13, "color": Color(0.64, 0.68, 0.90),
+		"reward": 16, "color": Color(0.64, 0.68, 0.90),
 		"damage_to_life": 2,
 	},
 }
@@ -129,8 +129,8 @@ const WAVES := [
 	{"count": 42, "hp": 1.78, "speed": 1.06, "plans": ["main_charge", "side_split", "thick_front"]},
 	{"count": 54, "hp": 1.94, "speed": 1.08, "plans": ["main_charge", "side_split", "thick_front"]},
 	{"count": 70, "hp": 2.13, "speed": 1.1, "plans": ["main_charge", "side_split", "thick_front"]},
-	{"count": 95, "hp": 2.31, "speed": 1.12, "plans": ["main_charge", "side_split", "thick_front"]},
-	{"count": 130, "hp": 2.50, "speed": 1.15, "plans": ["main_charge", "side_split", "thick_front"]},
+	{"count": 84, "hp": 2.31, "speed": 1.12, "plans": ["main_charge", "side_split", "thick_front"]},
+	{"count": 100, "hp": 2.50, "speed": 1.15, "plans": ["main_charge", "side_split", "thick_front"]},
 ]
 
 # ---------- AI 进攻方案 ----------

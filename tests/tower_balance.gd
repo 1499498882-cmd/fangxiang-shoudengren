@@ -58,55 +58,59 @@ func _layout_a() -> Array:
 		{"upgrade": true, "cell": Vector2i(26, 6)},
 	]
 
-## B：U 型弯道 —— 不靠人工堵路，利用左坊巷在 x=13 向下折进主街的天然拐角：
-## 漆铺压在弯内侧，野猪转过这一折仍在同一座漆铺射程里连吃三笔；
-## 茶摊摆在折角外侧，让馋鬼在拐角处多停一会儿
+## B：U 型弯道 —— 在中央主街 y=7 砌一格堵路，怪改走 y=8/9，
+## 漆铺压在回弯内侧吃到整轮三笔；茶摊摆在出口延长花灯覆盖
 func _layout_b() -> Array:
 	return [
 		{"kind": "lantern", "cell": Vector2i(9, 6)},
-		{"kind": "lantern", "cell": Vector2i(6, 6)},
 		{"kind": "lantern", "cell": Vector2i(11, 8)},
-		{"kind": "lacquer", "cell": Vector2i(13, 6)},
-		{"kind": "lantern", "cell": Vector2i(14, 8)},
-		{"kind": "tea", "cell": Vector2i(12, 6)},
-		{"kind": "lantern", "cell": Vector2i(16, 6)},
-		{"kind": "lantern", "cell": Vector2i(18, 8)},
-		{"kind": "lacquer", "cell": Vector2i(20, 6)},
-		{"kind": "lantern", "cell": Vector2i(22, 8)},
-		{"kind": "lantern", "cell": Vector2i(24, 6)},
+		{"kind": "lantern", "cell": Vector2i(16, 7)},
+		{"kind": "lantern", "cell": Vector2i(13, 6)},
+		{"kind": "lacquer", "cell": Vector2i(16, 8)},
 		{"upgrade": true, "cell": Vector2i(9, 6)},
-		{"upgrade": true, "cell": Vector2i(6, 6)},
+		{"kind": "tea", "cell": Vector2i(17, 9)},
+		{"kind": "lantern", "cell": Vector2i(19, 6)},
 		{"upgrade": true, "cell": Vector2i(11, 8)},
+		{"kind": "lacquer", "cell": Vector2i(22, 8)},
+		{"upgrade": true, "cell": Vector2i(16, 7)},
+		{"kind": "lantern", "cell": Vector2i(22, 9)},
 		{"upgrade": true, "cell": Vector2i(13, 6)},
-		{"upgrade": true, "cell": Vector2i(14, 8)},
-		{"upgrade": true, "cell": Vector2i(16, 6)},
-		{"upgrade": true, "cell": Vector2i(18, 8)},
-		{"upgrade": true, "cell": Vector2i(20, 6)},
+		{"upgrade": true, "cell": Vector2i(16, 8)},
+		{"kind": "lantern", "cell": Vector2i(24, 6)},
+		{"upgrade": true, "cell": Vector2i(19, 6)},
 		{"upgrade": true, "cell": Vector2i(22, 8)},
+		{"upgrade": true, "cell": Vector2i(17, 9)},
+		{"upgrade": true, "cell": Vector2i(22, 9)},
 		{"upgrade": true, "cell": Vector2i(24, 6)},
 	]
 
-## C：分段布防，前段茶摊拖时间、后段花灯+漆铺收尾
+## C：分段布防 —— 前段茶摊拖住黄鼬，主街密集花灯，后段漆铺收厚血
 func _layout_c() -> Array:
 	return [
-		{"kind": "tea", "cell": Vector2i(8, 6)},
-		{"kind": "lantern", "cell": Vector2i(12, 8)},
-		{"kind": "lantern", "cell": Vector2i(16, 6)},
-		{"kind": "lacquer", "cell": Vector2i(20, 8)},
-		{"upgrade": true, "cell": Vector2i(12, 8)},
-		{"kind": "lantern", "cell": Vector2i(23, 6)},
-		{"upgrade": true, "cell": Vector2i(16, 6)},
-		{"upgrade": true, "cell": Vector2i(8, 6)},
-		{"upgrade": true, "cell": Vector2i(20, 8)},
-		{"upgrade": true, "cell": Vector2i(12, 8)},
-		{"kind": "lantern", "cell": Vector2i(26, 8)},
-		{"upgrade": true, "cell": Vector2i(16, 6)},
-		{"upgrade": true, "cell": Vector2i(23, 6)},
-		{"upgrade": true, "cell": Vector2i(20, 8)},
-		{"upgrade": true, "cell": Vector2i(8, 6)},
-		{"upgrade": true, "cell": Vector2i(26, 8)},
-		{"upgrade": true, "cell": Vector2i(23, 6)},
-		{"upgrade": true, "cell": Vector2i(12, 8)},
+		{"kind": "tea", "cell": Vector2i(6, 7)},
+		{"kind": "lantern", "cell": Vector2i(9, 6)},
+		{"kind": "lantern", "cell": Vector2i(10, 8)},
+		{"kind": "lantern", "cell": Vector2i(13, 6)},
+		{"kind": "lantern", "cell": Vector2i(14, 8)},
+		{"kind": "lantern", "cell": Vector2i(17, 7)},
+		{"kind": "lacquer", "cell": Vector2i(19, 8)},
+		{"kind": "lantern", "cell": Vector2i(21, 6)},
+		{"kind": "lantern", "cell": Vector2i(22, 8)},
+		{"kind": "lacquer", "cell": Vector2i(24, 7)},
+		{"kind": "lantern", "cell": Vector2i(25, 9)},
+		{"upgrade": true, "cell": Vector2i(9, 6)},
+		{"upgrade": true, "cell": Vector2i(10, 8)},
+		{"upgrade": true, "cell": Vector2i(13, 6)},
+		{"upgrade": true, "cell": Vector2i(14, 8)},
+		{"upgrade": true, "cell": Vector2i(17, 7)},
+		{"upgrade": true, "cell": Vector2i(19, 8)},
+		{"upgrade": true, "cell": Vector2i(21, 6)},
+		{"upgrade": true, "cell": Vector2i(22, 8)},
+		{"upgrade": true, "cell": Vector2i(24, 7)},
+		{"upgrade": true, "cell": Vector2i(25, 9)},
+		{"upgrade": true, "cell": Vector2i(6, 7)},
+		{"kind": "lantern", "cell": Vector2i(27, 7)},
+		{"upgrade": true, "cell": Vector2i(27, 7)},
 	]
 
 # ---------------- 跑一局 ----------------

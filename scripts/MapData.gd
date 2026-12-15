@@ -17,12 +17,11 @@ const GATE := "S"
 const GOAL := "G"
 const DECOR := "T"
 
-## 只对「寻路」封闭的行。这些行在地图上仍是石砖（照常显示、玩家照样能建塔），
-## 但馋鬼不会走进去。用来逼左右两条坊巷的怪就近折进中央主街，
-## 而不是沿着 y=3 / y=13 一路横穿到地图最右端再从背后摸到鱼丸摊。
-## 门格和 (0,12) 例外——right 门在 (0,13)，必须留一格通路让它折进来。
-const NO_WALK_ROWS := [2, 3, 12, 13]
-const NO_WALK_EXCEPT := [Vector2i(0, 3), Vector2i(0, 12), Vector2i(0, 13)]
+## 地图上所有石砖都可走、可建，不再有隐藏禁行。
+## 需要挡住怪物的地方一律用看得见的院落（WALL）：最上/最下两行是一条院落带，
+## 逼左右两条坊巷的怪就近折进中央主街，而不是沿着外沿横穿整张图。
+## 上沿 y=0/1/2、下沿 y=14/15 整排都是院落：既收口，也不留走不到的死格子
+const OUTER_YARD_ROWS := [0, 1, 2, 14, 15]
 
 var cols: int = Balance.COLS
 var rows: int = Balance.ROWS
@@ -45,8 +44,6 @@ func _init() -> void:
 			var c: String = cells[y][x]
 			# 主灯格保持可通行（终点必须是可达的寻路目标），但它不可建造
 			if c == WALL or c == DECOR:
-				astar.set_point_solid(Vector2i(x, y), true)
-			elif y in NO_WALK_ROWS and c != GATE and not (Vector2i(x, y) in NO_WALK_EXCEPT):
 				astar.set_point_solid(Vector2i(x, y), true)
 
 # ---------------- 地图布局 ----------------
@@ -72,14 +69,25 @@ func build_layout() -> void:
 	]:
 		_fill_rect(r, WALL)
 
-	# 左侧三个出怪口
-	cells[5][0] = GATE
-	cells[7][0] = GATE
-	cells[9][0] = GATE
+	# 左侧三个出怪口：以 Balance.GATES 为唯一来源，避免地图标记和实际出生点错位
+	for g in Balance.GATES:
+		var gp: Vector2i = Balance.GATES[g]
+		cells[gp.y][gp.x] = GATE
 
-	# 右侧终点（鱼丸摊）
+	# 右侧终点（鱼丸摊）：(29,7) 是判定点，(29,8) 是摊位美术占地，两格都不可通行
 	cells[7][29] = GOAL
 	cells[8][29] = GOAL
+
+	# 第三步：可见的院落带收口。原来用 NO_WALK_ROWS 隐藏禁行，玩家看得到石砖
+	# 却走不过去；改为把最上/最下一整排变成看得见的院落（草地 + 院墙）。
+	for yy in OUTER_YARD_ROWS:
+		for x in range(4, 26):
+			cells[yy][x] = WALL
+	# 上下两条坊巷只保留入口那一段（x=0..5），其余全是院落：
+	# 怪物必须从短巷折进中央主街，但主街内部（y=4..12）仍然可以自由改道。
+	for x in range(6, 26):
+		cells[3][x] = WALL
+		cells[13][x] = WALL
 
 func _fill_rect(r: Rect2i, c: String) -> void:
 	for y in range(r.position.y, r.position.y + r.size.y):
@@ -123,9 +131,8 @@ func set_blocked(p: Vector2i, blocked: bool) -> void:
 		astar.set_point_solid(p, true)
 	else:
 		tower_cells.erase(p)
-		# 撤掉塔之后要恢复这一格的路网状态：禁行行 / 古厝仍然不许寻路通过
-		var keep_solid: bool = cell_at(p) == WALL or cell_at(p) == DECOR \
-			or (p.y in NO_WALK_ROWS and cell_at(p) != GATE and not (p in NO_WALK_EXCEPT))
+		# 撤掉塔之后恢复这一格的路网状态：古厝/院落仍然不许寻路通过
+		var keep_solid: bool = cell_at(p) == WALL or cell_at(p) == DECOR
 		astar.set_point_solid(p, keep_solid)
 
 ## 这一格是否被塔占着。注意与寻路封锁区分：

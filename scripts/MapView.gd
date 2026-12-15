@@ -14,6 +14,11 @@ var force_tip_pos := Vector2.ZERO
 var hover_ok := false
 var preview_range := 0.0
 var preview_pos := Vector2.ZERO
+# ---- 路线预览（第三步）：备战时选中石砖 + 摊位，显示建造后的路线变化 ----
+var route_old: Array = []          # 当前路线（浅色圆点）
+var route_new: Array = []          # 建造后的路线（只画变化段）
+var route_blocked := false         # 会不会封死
+var route_cell := Vector2i(-99, -99)
 var selected_tower = null
 
 var tex_g_grass: Texture2D         # 纯草地
@@ -204,6 +209,7 @@ func _draw() -> void:
 		_draw_buildings()
 		_draw_decor()
 	_draw_gates()
+	_draw_route_preview()
 	_draw_overlays()
 
 # ---------------- 背景：远景夜色图 ----------------
@@ -574,6 +580,32 @@ func _draw_gate_tip(gate: String, mouse: Vector2) -> void:
 	draw_rect(r, Color(0.85, 0.72, 1.0, 0.85), false, 1.8)
 	draw_string(font, p + Vector2(pad, 25.0), txt,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.94, 0.80))
+
+## 路线预览：浅色圆点画当前路线，绿色圆点只画建造后新增的那一段，
+## 封路时在目标格画红叉。全部用圆点是为了不遮挡地图细节。
+func _draw_route_preview() -> void:
+	if route_old.is_empty() and route_new.is_empty() and not route_blocked:
+		return
+	var old_set: Dictionary = {}
+	for c in route_old:
+		old_set[c] = true
+		draw_circle(map.cell_to_world(c), 3.2, Color(1, 1, 1, 0.30))
+	for c in route_new:
+		if old_set.has(c):
+			continue
+		draw_circle(map.cell_to_world(c), 4.6, Color(0.48, 0.96, 0.58, 0.80))
+	if route_blocked:
+		var w: Vector2 = map.cell_to_world(route_cell)
+		var col := Color(0.96, 0.32, 0.26, 0.95)
+		draw_line(w - Vector2(15, 15), w + Vector2(15, 15), col, 4.0)
+		draw_line(w - Vector2(15, -15), w + Vector2(-15, 15), col, 4.0)
+
+func clear_route_preview() -> void:
+	route_old = []
+	route_new = []
+	route_blocked = false
+	route_cell = Vector2i(-99, -99)
+	queue_redraw()
 
 func _draw_overlays() -> void:
 	if selected_tower != null and selected_tower in sim.towers:
