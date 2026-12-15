@@ -1,0 +1,10 @@
+《坊巷守灯人》轻音乐版配乐鸣谢
+《巷口晚风》《追着香气跑》由 OpenAI 助手为本作编写旋律、编配与音频渲染程序。以下为网络来源的乐器单音，已作音高校准、声道与音量调整、截取、变调及混音。两曲未使用其他游戏的原曲录音。
+
+尼龙弦吉他  “guitar-nylon” from tonejs-instruments by Nicholaus P. Brosowsky (2018), CC BY 3.0. Sample mapping corrected, tuned, trimmed, transposed and mixed.
+https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5/samples/guitar-nylon
+https://creativecommons.org/licenses/by/3.0/
+
+立式钢琴  Upright Piano, recorded by Simon Dalzell (Ivy Audio) for Versilian Studios, VSCO 2 Community Edition, CC0 1.0.
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Keys/Upright%20Piano
+https://creativecommons.org/publicdomain/zero/1.0/

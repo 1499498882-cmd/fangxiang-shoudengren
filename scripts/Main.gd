@@ -340,11 +340,11 @@ func _bgmcheck_mode() -> void:
 	var wm = sfx._music
 	var e_len: float = wm.early.stream.get_length()
 	var l_len: float = wm.late.stream.get_length()
-	print("[BGM] 前段《鱼丸跳跳锅》%.2f 秒（期望 90）" % e_len)
-	print("[BGM] 后段《南后街大追逐》%.2f 秒（期望 84）" % l_len)
+	print("[BGM] 前段《巷口晚风》%.2f 秒（期望 100）" % e_len)
+	print("[BGM] 后段《追着香气跑》%.2f 秒（期望 96）" % l_len)
 	print("[BGM] 初始状态：early.playing=%s late.playing=%s mix=%.2f" % [
 		str(wm.early.playing), str(wm.late.playing), wm.mix])
-	var ok_len: bool = absf(e_len - 90.0) < 0.6 and absf(l_len - 84.0) < 0.6
+	var ok_len: bool = absf(e_len - 100.0) < 0.6 and absf(l_len - 96.0) < 0.6
 	# 切到后段
 	sfx.set_late_music(true)
 	await get_tree().create_timer(1.7).timeout
