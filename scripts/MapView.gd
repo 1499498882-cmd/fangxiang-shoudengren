@@ -43,6 +43,9 @@ var tex_decor: Array = []
 var tex_lantern: Texture2D
 var tex_carp: Texture2D
 var tex_flag_red: Texture2D
+# ---- 南后街元宵灯市（增量装饰包）：只改显示，不动格子/寻路/平衡 ----
+var tex_night_tint: Texture2D      # 统一夜色（盖在地面之上）
+var tex_lantern_street: Texture2D  # 灯市装饰（画在栅栏之后、纸伞之前）
 var tex_flag_green: Texture2D
 var tex_court: Texture2D
 var tex_stage: Texture2D
@@ -130,6 +133,8 @@ func setup(m: MapData, s: Sim) -> void:
 	tex_yard_floor = load(ydir + "yard_floor.png")
 	tex_bg = load("res://assets/art2/scene/bg_night.png")
 	tex_wall = load("res://assets/art2/scene/city_wall_seg.png")
+	tex_night_tint = load("res://lantern_street/night_tint.png")
+	tex_lantern_street = load("res://lantern_street/festival_overlay.png")
 	tex_fence_h = load("res://assets/art2/fence/fence_h.png")
 	tex_fence_v = load("res://assets/art2/fence/fence_v.png")
 	for n in ["umbrella_workshop", "bamboo_workshop", "dye_house", "fishball_parasol", "drying_rack", "jasmine_planter", "rib_jig", "folded_parasols", "pigment_table", "bamboo_stock", "umbrella_inlay"]:
@@ -193,8 +198,10 @@ func _draw() -> void:
 		return
 	_draw_backdrop()
 	_draw_ground()
+	_draw_night_tint()
 	if SHOW_FENCES:
 		_draw_fences()
+	_draw_lantern_street()
 	_draw_market()
 	if SHOW_WALLS:
 		_draw_walls()
@@ -223,6 +230,18 @@ func _draw_backdrop() -> void:
 			draw_texture_rect(tex_g_grass, r, false, Color(1, 1, 1))
 
 ## 纸伞巷装饰：按素材包给的像素坐标等比映射到当前地图
+## 夜色：整张覆盖在地面上，统一压暗并偏暖
+func _draw_night_tint() -> void:
+	if tex_night_tint == null:
+		return
+	draw_texture_rect(tex_night_tint, Rect2(Balance.MAP_ORIGIN, Vector2(map.cols, map.rows) * float(Balance.CELL)), false)
+
+## 灯市装饰：与地图等大、左上角对齐地图原点
+func _draw_lantern_street() -> void:
+	if tex_lantern_street == null:
+		return
+	draw_texture_rect(tex_lantern_street, Rect2(Balance.MAP_ORIGIN, Vector2(map.cols, map.rows) * float(Balance.CELL)), false)
+
 func _draw_market() -> void:
 	var k := float(TILE) / 48.0
 	var t: Texture2D = tex_market.get(MARKET_INLAY[0])

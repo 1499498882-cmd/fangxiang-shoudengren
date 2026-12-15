@@ -1,0 +1,502 @@
+{
+  "map_origin": [
+    120,
+    92
+  ],
+  "grid": [
+    30,
+    16
+  ],
+  "cell_size": 56,
+  "canvas": [
+    1680,
+    896
+  ],
+  "grass_rects_xywh": [
+    [
+      0,
+      0,
+      30,
+      2
+    ],
+    [
+      4,
+      2,
+      22,
+      1
+    ],
+    [
+      6,
+      3,
+      20,
+      1
+    ],
+    [
+      6,
+      4,
+      3,
+      1
+    ],
+    [
+      14,
+      4,
+      2,
+      3
+    ],
+    [
+      4,
+      10,
+      2,
+      2
+    ],
+    [
+      19,
+      9,
+      3,
+      2
+    ],
+    [
+      21,
+      11,
+      1,
+      1
+    ],
+    [
+      10,
+      12,
+      3,
+      1
+    ],
+    [
+      6,
+      13,
+      20,
+      1
+    ],
+    [
+      0,
+      14,
+      30,
+      2
+    ]
+  ],
+  "base": "courtyard_base.png",
+  "items": [
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 226,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 290,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 354,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 418,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 482,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 546,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 610,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 674,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 738,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 802,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 866,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 930,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 994,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1058,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1122,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1186,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1250,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1314,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1378,
+      "y": 44,
+      "w": 64,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/alley_wall.png",
+      "x": 1442,
+      "y": 44,
+      "w": 34,
+      "h": 54,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/saddle_house.png",
+      "x": 461,
+      "y": 5,
+      "w": 178,
+      "h": 115,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/saddle_house.png",
+      "x": 1208,
+      "y": 2,
+      "w": 169,
+      "h": 109,
+      "flip_h": true
+    },
+    {
+      "file": "sprites/lantern_hall.png",
+      "x": 714,
+      "y": 5,
+      "w": 252,
+      "h": 159,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/lantern_banyan.png",
+      "x": 222,
+      "y": 10,
+      "w": 213,
+      "h": 141,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/lantern_banyan.png",
+      "x": 995,
+      "y": 9,
+      "w": 200,
+      "h": 132,
+      "flip_h": true
+    },
+    {
+      "file": "sprites/jasmine_bed.png",
+      "x": 235,
+      "y": 102,
+      "w": 66,
+      "h": 66,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_bed.png",
+      "x": 630,
+      "y": 68,
+      "w": 65,
+      "h": 65,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_bed.png",
+      "x": 1351,
+      "y": 72,
+      "w": 58,
+      "h": 58,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_planter.png",
+      "x": 754,
+      "y": 136,
+      "w": 34,
+      "h": 38,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_planter.png",
+      "x": 893,
+      "y": 136,
+      "w": 34,
+      "h": 38,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/lantern_span.png",
+      "x": 464,
+      "y": 121,
+      "w": 222,
+      "h": 84,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/lantern_trio.png",
+      "x": 1008,
+      "y": 128,
+      "w": 155,
+      "h": 77,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/bamboo_lamp.png",
+      "x": 694,
+      "y": 136,
+      "w": 53,
+      "h": 64,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/bamboo_lamp.png",
+      "x": 935,
+      "y": 136,
+      "w": 53,
+      "h": 64,
+      "flip_h": true
+    },
+    {
+      "file": "sprites/water_jar.png",
+      "x": 363,
+      "y": 123,
+      "w": 45,
+      "h": 45,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/timber_post.png",
+      "x": 1434,
+      "y": 82,
+      "w": 20,
+      "h": 75,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/carp_bracket.png",
+      "x": 1387,
+      "y": 84,
+      "w": 62,
+      "h": 52,
+      "flip_h": true
+    },
+    {
+      "file": "sprites/jasmine_bed.png",
+      "x": 222,
+      "y": 810,
+      "w": 67,
+      "h": 67,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/bamboo_lamp.png",
+      "x": 284,
+      "y": 796,
+      "w": 59,
+      "h": 72,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/sugar_cart.png",
+      "x": 362,
+      "y": 753,
+      "w": 156,
+      "h": 115,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_planter.png",
+      "x": 331,
+      "y": 843,
+      "w": 34,
+      "h": 38,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/water_jar.png",
+      "x": 521,
+      "y": 831,
+      "w": 42,
+      "h": 42,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/lantern_trio.png",
+      "x": 567,
+      "y": 776,
+      "w": 155,
+      "h": 77,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_bed.png",
+      "x": 615,
+      "y": 807,
+      "w": 73,
+      "h": 73,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/fish_rack.png",
+      "x": 751,
+      "y": 749,
+      "w": 181,
+      "h": 116,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_planter.png",
+      "x": 718,
+      "y": 837,
+      "w": 34,
+      "h": 38,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_planter.png",
+      "x": 929,
+      "y": 837,
+      "w": 34,
+      "h": 38,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/cork_cart.png",
+      "x": 1024,
+      "y": 752,
+      "w": 164,
+      "h": 118,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/bamboo_lamp.png",
+      "x": 977,
+      "y": 795,
+      "w": 49,
+      "h": 60,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/jasmine_bed.png",
+      "x": 1187,
+      "y": 811,
+      "w": 63,
+      "h": 63,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/lantern_banyan.png",
+      "x": 1240,
+      "y": 739,
+      "w": 208,
+      "h": 138,
+      "flip_h": false
+    },
+    {
+      "file": "sprites/water_jar.png",
+      "x": 1415,
+      "y": 848,
+      "w": 36,
+      "h": 36,
+      "flip_h": false
+    }
+  ]
+}
