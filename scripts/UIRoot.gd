@@ -72,6 +72,7 @@ var lbl_wave: Label
 var lbl_fps: Label
 var lbl_enemies: Label
 var lbl_bullets: Label
+var intel
 var lbl_select: Label
 var lbl_strategy: Label
 var btn_next: Button
@@ -140,6 +141,7 @@ func _build() -> void:
 
 	_build_top()
 	_build_bottom()
+	_install_intel()
 	_build_build_menu()
 	_build_tower_panel()
 	_build_result()
@@ -714,6 +716,34 @@ func _style_button(b: Button, bg: Color, border: Color) -> void:
 	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.60, 0.55))
 
 # ---------------- 建造菜单 ----------------
+## 第四步：灯市快报（左侧三块牌 + 底栏预告 + 可选得分条）
+func _install_intel() -> void:
+	if not ResourceLoader.exists("res://step04_ui/WaveIntel.tscn"):
+		return
+	intel = preload("res://step04_ui/WaveIntel.tscn").instantiate()
+	intel.ui_font = font
+	intel.show_scores = false
+	root.add_child(intel)
+
+## 只在没有遮挡、鼠标不在 UI 上时，才去问传送门要不要显示巷口来信
+func _update_intel(sim: Sim) -> void:
+	if intel == null:
+		return
+	var modal: bool = menu_root.visible or opening_layer.visible or pause_root.visible 		or (victory_layer != null and victory_layer.visible) 		or (defeat_layer != null and defeat_layer.visible) 		or (result_root != null and result_root.visible)
+	var busy: bool = (build_menu != null and build_menu.visible) 		or (tower_panel != null and tower_panel.visible) 		or (main != null and main.map_view != null and main.map_view.preview_range > 0.0)
+	var gate := ""
+	if not modal and not busy and sim.can_start_wave() and main != null and main.map_view != null:
+		var world: Vector2 = main.get_global_mouse_position()
+		if not is_point_on_ui(root.get_viewport().get_mouse_position()):
+			gate = main.map_view.gate_at(world)
+	var active: bool = intel.sync_wave(sim, gate, busy, modal)
+	# 底栏被新组件占用时，只把两行旧文字调透明，保留布局占位（不要 hide）
+	var alpha := 0.0 if active else 1.0
+	if lbl_select != null:
+		lbl_select.self_modulate.a = alpha
+	if lbl_strategy != null:
+		lbl_strategy.self_modulate.a = alpha
+
 func _build_build_menu() -> void:
 	build_menu = PanelContainer.new()
 	build_menu.add_theme_stylebox_override("panel", _panel_style(Color(0.075, 0.07, 0.10, 0.42), C_LINE, 12, 2))
@@ -1044,6 +1074,8 @@ func refresh(sim: Sim, fps: float) -> void:
 		_set_strategy("本波 AI 策略：" + sim.last_plan_text)
 	elif sim.state == Sim.State.PREP:
 		_set_strategy("备战中 · 点击空地布防")
+	# 第四步：灯市快报跟着状态栏一起刷新
+	_update_intel(sim)
 
 var _last_strategy := ""
 ## 悬停传送门时显示的提示（由 Main 设置）

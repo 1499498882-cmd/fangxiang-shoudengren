@@ -85,6 +85,8 @@ func _ready() -> void:
 		_routecheck_mode()
 	if "--step01shot" in OS.get_cmdline_user_args():
 		_step01shot_mode()
+	if "--step04shot" in OS.get_cmdline_user_args():
+		_step04shot_mode()
 	if "--demo-a" in OS.get_cmdline_user_args():
 		_setup_demo(0)
 	elif "--demo-b" in OS.get_cmdline_user_args():
@@ -340,6 +342,74 @@ func _routecheck_mode() -> void:
 	print("[ROUTE] 建造后 %s 实走 %d 格（预览预测 %d 格）→ %s" % [
 		cmp_gate, after_len, new_len, "一致" if after_len == new_len else "不一致"])
 	print("[ROUTE] 三张图已保存 step03_before / preview / after")
+	get_tree().quit()
+
+func _step04shot_mode() -> void:
+	## 第四步交付截图：备战总览 / 悬停入口 / 本路为零 / 战斗 / 答辩得分条
+	var shot_dir := ProjectSettings.globalize_path("res://shots")
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	ui.hide_menu()
+	await get_tree().create_timer(0.6).timeout
+	ui.hide_opening()
+	await get_tree().create_timer(0.6).timeout
+	# 摆 9 座一级摊，和 step04_ab 的 B 组同位置（下巷 0 只，用来截「本路为零」）
+	var layout := [
+		Vector2i(5, 5), Vector2i(7, 5), Vector2i(9, 5),
+		Vector2i(6, 11), Vector2i(7, 11), Vector2i(9, 11),
+		Vector2i(11, 5), Vector2i(13, 12), Vector2i(21, 7),
+	]
+	var kinds := ["lantern", "tea", "lacquer"]
+	sim.gold = 1000
+	for i in layout.size():
+		sim.build_tower(layout[i], kinds[i % 3])
+	# 跳到第 6 波并重新决策
+	sim.wave_index = 5
+	sim.last_plan_id = "thick_front"
+	sim.next_plan_id = StrategyAI.pick_plan(sim, 5)
+	sim._prepare_next_wave()
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(shot_dir + "/step04_prep.png")
+	print("[STEP04] 备战总览（第 6 波，%d 只）" % sim.pending_queue.size())
+
+	# 悬停入口：把鼠标位置伪装成停在上巷传送门上
+	map_view.preview_pos = map.cell_to_world(Balance.GATES["left"]) + Vector2(0, 14)
+	if ui.intel != null:
+		ui.intel.present("left", false, false)
+	await get_tree().create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(shot_dir + "/step04_hover.png")
+	print("[STEP04] 悬停上巷")
+	if ui.intel != null:
+		ui.intel.present("", false, false)
+
+	# 答辩得分条
+	if ui.intel != null:
+		ui.intel.show_scores = true
+	ui.lbl_fps.visible = false
+	if ui.lbl_enemies != null:
+		ui.lbl_enemies.visible = false
+	if ui.lbl_bullets != null:
+		ui.lbl_bullets.visible = false
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(shot_dir + "/step04_scores.png")
+	print("[STEP04] 答辩得分条（候选 %d 个）" % (ui.intel.score_rows.size() if ui.intel != null else 0))
+	if ui.intel != null:
+		ui.intel.show_scores = false
+	ui.lbl_fps.visible = true
+	if ui.lbl_enemies != null:
+		ui.lbl_enemies.visible = true
+	if ui.lbl_bullets != null:
+		ui.lbl_bullets.visible = true
+
+	# 战斗中：左侧标牌应收起
+	sim.start_wave()
+	await get_tree().create_timer(2.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(shot_dir + "/step04_live.png")
+	print("[STEP04] 战斗中（标牌应已收起）")
+	print("[STEP04] 四张图已保存 step04_prep / hover / scores / live")
 	get_tree().quit()
 
 func _step01shot_mode() -> void:

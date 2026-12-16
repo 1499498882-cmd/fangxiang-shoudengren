@@ -561,9 +561,9 @@ func _draw_gates() -> void:
 			c + Vector2(-8, -6), c + Vector2(8, -6), c + Vector2(0, 6)
 		])
 		draw_colored_polygon(tri, Color(0.92, 0.86, 1.0, 0.9))
-		# 悬停时在光标旁弹出明细（跟随鼠标）
-		if hovered and prep:
-			_draw_gate_tip(key, preview_pos)
+		# 悬停明细已由第四步的「灯市快报」底栏接管（UIRoot._update_intel），
+		# 这里不再画旧悬浮框，避免同一份数据出现两次。
+		# 传送门判定、开波点击和 gate_at() 都保留。
 	# 截图/演示用：强制在某处显示提示
 	if force_tip_gate != "":
 		_draw_gate_tip(force_tip_gate, force_tip_pos)
