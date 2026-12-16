@@ -30,28 +30,32 @@ func _init() -> void:
 	if is_equal_approx(dealt, 5.0): ok += 1
 	else: fail += 1
 
-	# --- 2. 塔累计不能超过全场敌人总血量 ---
+	# --- 2. 塔累计不能超过「实际出场敌人」的总血量 ---
 	var sim2 := Sim.new()
 	sim2.build_tower(Vector2i(9, 7), "lantern")
 	sim2.build_tower(Vector2i(12, 7), "lantern")
-	var total_hp := 0.0
+	# 逐帧统计真正生成过的敌人（按 id 去重）。不要用波次配置估算：
+	# wave_index 在波次进行中不递增，按它估算会时多时少，测试自己就会飘。
+	var seen: Dictionary = {}
+	var spawned_hp := 0.0
 	var guard := 0
-	while sim2.wave_index < 3 and guard < 60000:
+	while guard < 90000:
 		guard += 1
-		if sim2.state == Sim.State.PREP:
+		if sim2.state == Sim.State.PREP and sim2.wave_index < 3:
 			sim2.start_wave()
 		sim2.step(1.0 / 60.0)
+		for en2 in sim2.enemies:
+			if not seen.has(en2.id):
+				seen[en2.id] = true
+				spawned_hp += en2.max_hp
+		if sim2.wave_index >= 3 and sim2.state == Sim.State.PREP:
+			break
 	var tower_sum := 0.0
 	for t in sim2.towers:
 		tower_sum += t.total_damage
-	# 全场出现过的敌人总血量 = 各波数量 × 该波血量
-	var spawned_hp := 0.0
-	for w in range(mini(sim2.wave_index + 1, Balance.WAVES.size())):
-		var cfg: Dictionary = Balance.WAVES[w]
-		spawned_hp += float(cfg["count"]) * float(Balance.ENEMIES["mist"]["hp"]) * float(cfg["hp"])
-	var over := tower_sum > spawned_hp * 1.02
-	print("三波累计：塔总伤害 %.0f / 出场总血量约 %.0f → %s" % [
-		tower_sum, spawned_hp, "FAIL（溢出被算进去了）" if over else "PASS"])
+	var over: bool = tower_sum > spawned_hp * 1.02
+	print("累计记伤：塔总伤害 %.0f / 实际出场 %d 只总血量约 %.0f → %s" % [
+		tower_sum, seen.size(), spawned_hp, "FAIL（溢出被算进去了）" if over else "PASS"])
 	if over: fail += 1
 	else: ok += 1
 
