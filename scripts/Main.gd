@@ -83,6 +83,8 @@ func _ready() -> void:
 		_bgmcheck_mode()
 	if "--routecheck" in OS.get_cmdline_user_args():
 		_routecheck_mode()
+	if "--step01shot" in OS.get_cmdline_user_args():
+		_step01shot_mode()
 	if "--demo-a" in OS.get_cmdline_user_args():
 		_setup_demo(0)
 	elif "--demo-b" in OS.get_cmdline_user_args():
@@ -339,6 +341,45 @@ func _routecheck_mode() -> void:
 		cmp_gate, after_len, new_len, "一致" if after_len == new_len else "不一致"])
 	print("[ROUTE] 三张图已保存 step03_before / preview / after")
 	get_tree().quit()
+
+func _step01shot_mode() -> void:
+	## 第一步交付：同一块石砖在第 1 次和第 3 次进入时的建造菜单
+	var shot_dir := ProjectSettings.globalize_path("res://shots")
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	var cell := Vector2i(10, 7)
+	# 第 1 次：当前就在战斗里
+	ui.hide_menu()
+	await get_tree().create_timer(0.7).timeout
+	ui.hide_opening()
+	await get_tree().create_timer(0.6).timeout
+	await _step01_take(cell, shot_dir, 1)
+	# 第 2、3 次：回主页再开始
+	for round in [2, 3]:
+		_on_home()
+		await get_tree().create_timer(1.0).timeout
+		ui._on_menu_start()   # 点「开始游戏」：隐藏菜单 + 显示开场
+		await get_tree().create_timer(0.8).timeout
+		_on_enter_battle()    # 点「进巷布防」
+		await get_tree().create_timer(0.8).timeout
+		ui.hide_opening()
+		await get_tree().create_timer(0.6).timeout
+		if round == 3:
+			await _step01_take(cell, shot_dir, 3)
+	print("[STEP01] 已保存 step01_enter1.png / step01_enter3.png")
+	get_tree().quit()
+
+func _step01_take(cell: Vector2i, shot_dir: String, round: int) -> void:
+	selected_cell = cell
+	ui.show_build_menu(cell, map.cell_to_world(cell), sim.gold)
+	await get_tree().create_timer(0.45).timeout
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(shot_dir + "/step01_enter%d.png" % round)
+	print("[STEP01] 第 %d 次进入：菜单可见=%s 金=%d 命=%d 波=%d 主菜单=%s 开场=%s" % [
+		round, str(ui.build_menu != null and ui.build_menu.visible),
+		sim.gold, sim.lives, sim.wave_index,
+		str(ui.menu_root.visible), str(ui.opening_layer.visible)])
+	ui.hide_build_menu()
 
 func _bgmcheck_mode() -> void:
 	## 验证双曲播放器：时长、交叉淡化方向、结算回前曲
