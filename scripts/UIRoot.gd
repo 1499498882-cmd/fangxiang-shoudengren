@@ -12,6 +12,8 @@ signal pause_requested
 signal resume_requested
 signal music_volume_changed(v: float)
 signal sfx_volume_changed(v: float)
+## 路线预览提示条被点击：切换到下一个入口
+signal route_tip_clicked
 signal speed_selected(x: int)
 signal quit_requested
 signal start_requested
@@ -83,6 +85,8 @@ var lbl_result_title: Label
 var lbl_result_stats: Label
 var toast: Label
 var toast_tween: Tween
+## 路线预览提示条（可点击切换入口）
+var route_tip: Button
 var _hover_btn_kind := ""
 
 # ---- 暂停 / 设置 ----
@@ -140,6 +144,7 @@ func _build() -> void:
 	_build_tower_panel()
 	_build_result()
 	_build_toast()
+	_build_route_tip()
 	_build_pause()
 	_build_menu()
 	_build_story()
@@ -934,6 +939,48 @@ func hide_result() -> void:
 	result_root.visible = false
 
 # ---------------- 提示 ----------------
+## 路线预览提示条：显示「哪条巷 · 预计多走几格」，点一下换下一个入口
+func _build_route_tip() -> void:
+	route_tip = Button.new()
+	# flat 会让 Button 忽略 stylebox，深色底就画不出来
+	route_tip.flat = false
+	route_tip.focus_mode = Control.FOCUS_NONE
+	route_tip.position = Vector2(122, 852)
+	route_tip.size = Vector2(1100, 34)
+	route_tip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	route_tip.add_theme_font_size_override("font_size", 21)
+	route_tip.add_theme_color_override("font_color", Color(0.62, 0.98, 0.70))
+	route_tip.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.62))
+	route_tip.add_theme_color_override("font_pressed_color", Color(1.0, 0.96, 0.62))
+	# 提示条压在草地装饰上，加一层半透明深底才读得清
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.08, 0.78)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	var sb_hover := sb.duplicate() as StyleBoxFlat
+	sb_hover.bg_color = Color(0.10, 0.14, 0.12, 0.88)
+	route_tip.add_theme_stylebox_override("normal", sb)
+	route_tip.add_theme_stylebox_override("hover", sb_hover)
+	route_tip.add_theme_stylebox_override("pressed", sb_hover)
+	route_tip.visible = false
+	route_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	route_tip.pressed.connect(func(): route_tip_clicked.emit())
+	root.add_child(route_tip)
+
+func show_route_tip(msg: String, clickable: bool) -> void:
+	if route_tip == null:
+		return
+	route_tip.text = msg + ("       [点这里换一条巷]" if clickable else "")
+	route_tip.mouse_filter = Control.MOUSE_FILTER_STOP if clickable else Control.MOUSE_FILTER_IGNORE
+	route_tip.visible = true
+
+func hide_route_tip() -> void:
+	if route_tip != null:
+		route_tip.visible = false
+
 func _build_toast() -> void:
 	toast = _mk_label("", 22, Color(1.0, 0.55, 0.45))
 	toast.position = Vector2(0, 930)

@@ -608,11 +608,27 @@ func _draw_route_preview() -> void:
 	var old_set: Dictionary = {}
 	for c in route_old:
 		old_set[c] = true
-		draw_circle(map.cell_to_world(c), 3.2, Color(1, 1, 1, 0.30))
-	for c in route_new:
+		draw_circle(map.cell_to_world(c), 4.0, Color(1, 1, 1, 0.42))
+	# 新路线画成带方向的小箭头：一眼能看出怪往哪边走
+	var arrow_col := Color(0.48, 0.96, 0.58, 0.85)
+	for i in route_new.size():
+		var c: Vector2i = route_new[i]
 		if old_set.has(c):
 			continue
-		draw_circle(map.cell_to_world(c), 4.6, Color(0.48, 0.96, 0.58, 0.80))
+		var nxt: Vector2i = c
+		if i + 1 < route_new.size():
+			nxt = route_new[i + 1]
+		var step := Vector2(nxt - c)
+		if step == Vector2.ZERO:
+			step = Vector2.RIGHT
+		var d := step.normalized()
+		var w: Vector2 = map.cell_to_world(c)
+		var side := Vector2(-d.y, d.x)
+		draw_colored_polygon(PackedVector2Array([
+			w + d * 8.0,
+			w - d * 5.0 + side * 5.0,
+			w - d * 5.0 - side * 5.0,
+		]), arrow_col)
 	if route_blocked:
 		var w: Vector2 = map.cell_to_world(route_cell)
 		var col := Color(0.96, 0.32, 0.26, 0.95)

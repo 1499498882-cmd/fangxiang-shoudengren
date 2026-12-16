@@ -14,6 +14,11 @@ var fps_smooth: float = 60.0
 var hover_cell: Vector2i = Vector2i(-99, -99)
 ## 上次路线预览选中的入口，自测时用来对齐比较
 var route_preview_gate := ""
+## 上次预览的落点和塔种，点提示条切换入口时用它们重算
+var route_last_cell := Vector2i(-99, -99)
+var route_last_kind := ""
+## 预览缓存键：目标格 + 塔种 + 指定入口 + 当前布防都不会变时不再重算
+var _preview_key := ""
 var hover_active: bool = false
 var selected_cell: Vector2i = Vector2i(-99, -99)
 var selected_tower = null
@@ -45,6 +50,7 @@ func _ready() -> void:
 	ui.speed_toggle_requested.connect(_toggle_speed)
 	ui.pause_requested.connect(_on_pause_requested)
 	ui.resume_requested.connect(_on_resume_requested)
+	ui.route_tip_clicked.connect(_cycle_route_gate)
 	ui.music_volume_changed.connect(_on_music_volume)
 	ui.sfx_volume_changed.connect(_on_sfx_volume)
 	ui.speed_selected.connect(_on_speed_selected)
@@ -1054,11 +1060,16 @@ func preview_range_for(kind: String) -> void:
 	# 配置里是 range_cells 数组（按等级），这里取 1 级的实际像素射程
 	map_view.preview_range = Balance.tower_stat(kind, 1, "range")
 	map_view.queue_redraw()
+	route_last_cell = cell
+	route_last_kind = kind
 	_update_route_preview(cell, kind)
 
 func clear_preview_range() -> void:
 	map_view.preview_range = 0.0
 	map_view.clear_route_preview()
+	ui.hide_route_tip()
+	route_last_cell = Vector2i(-99, -99)
+	route_last_kind = ""
 	map_view.queue_redraw()
 
 func _gate_cn(g: String) -> String:
@@ -1068,12 +1079,31 @@ func _gate_cn(g: String) -> String:
 		"right": return "右巷"
 	return g
 
-## 预演「在这一格建这种塔」之后三条路的长度变化。
-## 只临时改 astar 的封格状态，算完立刻还原，不动金币、波次队列和正式寻路缓存。
-func _update_route_preview(cell: Vector2i, kind: String) -> void:
+## 某个入口本波会出多少只怪（备战期看预生成队列，开波后看剩余队列）
+func _gate_queue_count(gate: String) -> int:
+	var q: Array = sim.pending_queue if sim.state == Sim.State.PREP else sim.spawn_queue
+	var n := 0
+	for item in q:
+		if str(item.get("gate", "")) == gate:
+			n += 1
+	return n
+
+## 路线预览：算出「在这一格建这种塔」之后各入口的长度变化。
+## gate_pick 为空时自动选变化最大的一条；玩家点提示条切换入口时传具体的门。
+func _update_route_preview(cell: Vector2i, kind: String, gate_pick: String = "") -> void:
 	if sim.state != Sim.State.PREP or not map.is_buildable(cell) or sim.tower_at(cell) != null:
 		map_view.clear_route_preview()
+		ui.hide_route_tip()
+		_preview_key = ""
 		return
+	# 只在「目标格 / 塔种 / 指定入口 / 当前布防」变化时才重算：
+	# 悬停到同一个塔按钮上反复触发时直接复用上一次的结果
+	var key := "%d,%d|%s|%s|" % [cell.x, cell.y, kind, gate_pick]
+	for t in sim.towers:
+		key += "%d@%d,%d;" % [t.level, t.cell.x, t.cell.y]
+	if key == _preview_key:
+		return
+	_preview_key = key
 	var before: Dictionary = {}
 	for g in Balance.GATES:
 		before[g] = sim.router.path_for("mist", Balance.GATES[g], g).get("path", [])
@@ -1086,19 +1116,17 @@ func _update_route_preview(cell: Vector2i, kind: String) -> void:
 	var built: bool = bool(built_t.get("ok", false))
 	var blocked_gate := ""
 	var best_gate := ""
-	var best_delta := -99999
-	var best_new: Array = []
+	var deltas: Dictionary = {}
+	var after_paths: Dictionary = {}
 	if built:
 		for g in Balance.GATES:
 			var after: Array = sim.router.path_for("mist", Balance.GATES[g], g).get("path", [])
 			if after.is_empty():
-				blocked_gate = g
+				if blocked_gate == "":
+					blocked_gate = g
 				continue
-			var delta: int = after.size() - int(before[g].size())
-			if delta > best_delta:
-				best_delta = delta
-				best_gate = g
-				best_new = after
+			after_paths[g] = after
+			deltas[g] = after.size() - int(before[g].size())
 		var tower_obj = sim.tower_at(cell)
 		if tower_obj != null:
 			sim.sell_tower(tower_obj)
@@ -1110,17 +1138,65 @@ func _update_route_preview(cell: Vector2i, kind: String) -> void:
 		map_view.route_cell = cell
 		map_view.route_old = []
 		map_view.route_new = []
-		ui.show_toast("%s会被堵住，需要留一格通道" % _gate_cn(blocked_gate))
-	elif best_gate != "":
-		map_view.route_blocked = false
-		map_view.route_cell = cell
-		map_view.route_old = before[best_gate]
-		map_view.route_new = best_new
-		route_preview_gate = best_gate
-		var cn := _gate_cn(best_gate)
-		if best_delta <= 0:
-			ui.show_toast("%s · 路线长度不变（%d 格）" % [cn, best_new.size()])
-		else:
-			ui.show_toast("%s · 馋鬼预计多走 %d 格（%d → %d）" % [
-				cn, best_delta, int(before[best_gate].size()), best_new.size()])
+		ui.show_route_tip("%s会被堵住，需要留一格通道" % _gate_cn(blocked_gate), false)
+		map_view.queue_redraw()
+		return
+
+	# 默认只看本波真的会出怪的入口；一个都没有时退回全部入口
+	var cands: Array = []
+	for g in Balance.GATES:
+		if deltas.has(g) and _gate_queue_count(g) > 0:
+			cands.append(g)
+	if cands.is_empty():
+		for g in Balance.GATES:
+			if deltas.has(g):
+				cands.append(g)
+	if cands.is_empty():
+		map_view.clear_route_preview()
+		ui.hide_route_tip()
+		return
+
+	# 玩家指定的入口优先；否则取变化最大的
+	var pick := ""
+	if gate_pick != "" and deltas.has(gate_pick):
+		pick = gate_pick
+	else:
+		var best := -99999
+		for g in cands:
+			if int(deltas[g]) > best:
+				best = int(deltas[g])
+				pick = g
+
+	map_view.route_blocked = false
+	map_view.route_cell = cell
+	map_view.route_old = before[pick]
+	map_view.route_new = after_paths[pick]
+	route_preview_gate = pick
+	var cn := _gate_cn(pick)
+	var tip := ""
+	if int(deltas[pick]) <= 0:
+		tip = "%s · 路线长度不变（%d 格）" % [cn, int(before[pick].size())]
+	else:
+		tip = "%s · 馋鬼预计多走 %d 格（%d → %d）" % [
+			cn, int(deltas[pick]), int(before[pick].size()), int(after_paths[pick].size())]
+	var hint := "   ·   本波有怪：%d 条巷" % cands.size()
+	if cands.size() <= 1:
+		hint = "   ·   本波只有这条巷出怪"
+	ui.show_route_tip(tip + hint, true)
 	map_view.queue_redraw()
+
+## 玩家点击路线提示条：在这几条有怪的巷子之间轮换
+func _cycle_route_gate() -> void:
+	if route_last_cell == Vector2i(-99, -99) or route_last_kind == "":
+		return
+	var order: Array = []
+	for g in Balance.GATES:
+		if _gate_queue_count(g) > 0:
+			order.append(g)
+	if order.size() <= 1:
+		for g in Balance.GATES:
+			if not g in order:
+				order.append(g)
+	var idx: int = order.find(route_preview_gate)
+	var nxt: String = order[(idx + 1) % order.size()]
+	_update_route_preview(route_last_cell, route_last_kind, nxt)
